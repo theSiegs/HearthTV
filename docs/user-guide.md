@@ -246,6 +246,11 @@ With Hearth's Home Assistant integration, each kid has one **daily time** across
 for school days, one for other days). A category such as Games or YouTube can have a **limit** inside it ("Games: 2 h
 limit"); a limit never adds time, it only keeps one category from taking the whole day.
 
+On the TV, time counts while an app is in front with the screen on. Hearth TV's home, Google TV's own screens and the
+screensaver don't count, and neither does a video left paused: after 2 minutes paused with no button pressed, the
+app's time stops until it plays again or a button is pressed. Games and other apps that don't say they're paused count
+the whole time they're open.
+
 - **When a category's limit is reached** but daily time is left, the TV says so: "Games are done for today · 40 min left
   for other things". Other apps keep working.
 - **When daily time is used up**, the kid can choose **Ask for bonus time** (15 to 60 minutes). The adults get the

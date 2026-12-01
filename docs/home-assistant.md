@@ -274,11 +274,19 @@ webhook automation, and reading `sensor.hearth_allowance`, is retired: pair the 
 | `screen_time_event`, `screen_time_event_at` | `appeared` or `cleared`, and when (epoch ms): the last change, sent with every status until the next, so trigger on `screen_time_event_at` changing |
 | `allowed_apps` | in a kids profile, the apps Family Link currently allows |
 | `day` | the TV's local date (`YYYY-MM-DD`) the usage counts are for |
-| `seconds_today`, `app_seconds_today`, `playing_seconds_today` | the active profile's usage today: seconds any app was in front with the screen on, seconds per app (package) in front, and seconds per app playing (media session). Hearth TV, Google TV's own screens and the screensaver don't count |
+| `seconds_today`, `app_seconds_today`, `playing_seconds_today` | the active profile's usage today: seconds any app was in front with the screen on, seconds per app (package) in front, and seconds per app playing (media session). Hearth TV, Google TV's own screens, the screensaver and an app left paused (below) don't count |
 | `usage_today` | every profile's usage today: `{"<profile_id>": {"profile_name": "…", "profile_ref": "name:…", "seconds": n, "apps": {"<package>": n}, "playing": {"<package>": n}}}` |
 
 The usage counts are cumulative for the day (a lost post loses nothing), kept across Hearth TV restarts, and start again
 at local midnight.
+
+**An app left paused doesn't count.** Once the app in front has had its media session paused (or stopped) for 2
+minutes with no key pressed on the remote, its time in front stops counting, for the TV's own rules and for the counts
+above alike. It counts again as soon as it plays, a key is pressed, the TV wakes, or another app comes in front (which
+starts the 2 minutes over). Only a session that says paused does this: an app with no media session (most games), a
+state Hearth TV can't read, buffering, seeking, and Hearth TV without notification access all count as before. A kids
+profile's session is its agent's to tell (below), so without the agent's notification access there, or with no word
+from it for 2 minutes, a paused app there counts too (and a stopped one always does: the agent reports it as idle).
 
 **How often Hearth TV posts.** Within about 2 seconds of a change that matters (another app in front, play or pause, a
 profile switch, the screen going on or off, screen time coming up or clearing); every 2 minutes while an app is in

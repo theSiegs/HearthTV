@@ -7,6 +7,7 @@
 
 ### TV
 
+- **A video left paused doesn't use up time.** A paused video kept counting against a kid's time until the screensaver came on. Now, once the app in front has been paused for 2 minutes with no button pressed on the remote, its time stops counting, and it counts again the moment it plays, a button is pressed or another app is opened. Hearth TV only does this when the app itself says it's paused: games and other apps that don't say what they play, and anything Hearth TV can't see, count as before. In a kids profile this needs Hearth TV's notification access there (Settings → Family → Kids profiles → Fix).
 - **Days without Home Assistant.** A TV paired with Home Assistant keeps its last word while Home Assistant can't be reached. Four things about that are mended:
   - A kid's minutes are shared between the TVs again. Each TV used to count only its own time against what Home Assistant last gave, so two TVs could each spend all that was left. Each TV now also takes off what the household's other TVs counted since then.
   - Bedtime comes every night. Only the one next lock Home Assistant had named ever started, so a day that began with School time had no bedtime that night, and later nights had none either. Bedtime now comes again each night at the time Home Assistant last named, until its wake time.

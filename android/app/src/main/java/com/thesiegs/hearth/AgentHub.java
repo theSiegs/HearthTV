@@ -358,10 +358,16 @@ final class AgentHub {
         return ProfilePlayback.current(sPlayback.get(serial), now);
     }
 
-    /** A profile's playback changed: the remote API's state, and Hearth's status when it's the profile in front. */
+    /**
+     * A profile's playback changed: the remote API's state, and when it's the profile in front Hearth's status and
+     * whether its app is left paused (PausedPlayback).
+     */
     private static void playbackChanged(long serial) {
         RemoteApiService.stateChanged();
-        new Handler(Looper.getMainLooper()).post(() -> HaBridgeService.onProfilePlaybackChanged(serial));
+        new Handler(Looper.getMainLooper()).post(() -> {
+            HaBridgeService.onProfilePlaybackChanged(serial);
+            LauncherAccessibilityService.onProfilePlaybackChanged(serial);
+        });
     }
 
     /** What an agent says plays in its profile, checked: the agent is another user's app, so nothing is taken as is. */

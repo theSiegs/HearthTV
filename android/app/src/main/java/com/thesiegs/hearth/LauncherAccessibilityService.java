@@ -235,6 +235,11 @@ public class LauncherAccessibilityService extends AccessibilityService {
     private long mFrontSince;
     private boolean mInteractive = true;
     private boolean mDreaming;
+    // The app in front left paused (PausedPlayback): this user's media sessions, and whether that stops the count
+    private final PausedPlayback mPaused = new PausedPlayback();
+    private PausedPlayback.Sessions mSessions;
+    private boolean mPausedOut;
+    private final Runnable mPausedCheck = this::checkPaused;
     private HaNotificationOverlay mHaOverlay;
 
     // Idle standby
@@ -403,6 +408,8 @@ public class LauncherAccessibilityService extends AccessibilityService {
             // Notification access may have come on since
             if (mPlayback != null) mPlayback.ensureStarted();
             if (mPlaying != null && mPlaying.ensureStarted()) mPlaying.flush();
+            if (mSessions != null) mSessions.ensureStarted();
+            checkPaused();
             addFrontSoFar();
             holdRunningApp();
             // In case a switch broadcast was missed
@@ -438,12 +445,15 @@ public class LauncherAccessibilityService extends AccessibilityService {
                 addFrontSoFar();
                 mDreaming = Intent.ACTION_DREAMING_STARTED.equals(action);
                 restartFront();
+                // Someone woke it: a pause starts over
+                if (!mDreaming) pauseTouched();
                 return;
             }
             boolean on = Intent.ACTION_SCREEN_ON.equals(action);
             addFrontSoFar();
             mInteractive = on;
             restartFront();
+            if (on) pauseTouched();
             HaBridgeService.setScreenOn(on);
             // "Log out when the TV sleeps": Google TV's profile chooser as the TV sleeps (or on waking, if its timer never ran)
             mHandler.removeCallbacks(mWakeChooserCheck);
@@ -569,6 +579,8 @@ public class LauncherAccessibilityService extends AccessibilityService {
             }
         });
         mPlaying.ensureStarted();
+        mSessions = new PausedPlayback.Sessions(this, mHandler, mPausedCheck);
+        mSessions.ensureStarted();
         if (mScreenTimeLock) HaBridgeService.setScreenTimeLock(true);
         ProfileProvider.notifyChanged(this);  // service_running
         IntentFilter screenFilter = new IntentFilter(Intent.ACTION_SCREEN_ON);
@@ -598,6 +610,7 @@ public class LauncherAccessibilityService extends AccessibilityService {
         mHandler.removeCallbacksAndMessages(null);
         if (mPlayback != null) mPlayback.stop();
         if (mPlaying != null) mPlaying.stop();
+        if (mSessions != null) mSessions.stop();
         addFrontSoFar();
         try {
             unregisterReceiver(mScreenReceiver);
@@ -755,6 +768,8 @@ public class LauncherAccessibilityService extends AccessibilityService {
             HearthBellItems.profileChanged(this);
         }
         restartFront();
+        // The new profile's own sessions say whether its app is paused
+        checkPaused();
         // The new profile's allowance, fresh
         return keyChanged;
     }
@@ -882,6 +897,7 @@ public class LauncherAccessibilityService extends AccessibilityService {
         addFrontSoFar();
         mFrontApp = packageName;
         restartFront();
+        checkPaused();
     }
 
     /** Adds the time the app has been in front since counting (re)started, and goes on counting from now. */
@@ -894,9 +910,54 @@ public class LauncherAccessibilityService extends AccessibilityService {
 
     /** Counts from now if an app is in front with the screen on, for the profile that's on now. */
     private void restartFront() {
-        boolean counting = mFrontApp != null && mInteractive && !mDreaming;
+        boolean counting = mFrontApp != null && mInteractive && !mDreaming && !mPausedOut;
         mFrontSince = counting ? SystemClock.elapsedRealtime() : 0;
         mFrontProfile = counting ? getActiveProfileKey(this) : null;
+    }
+
+    /**
+     * Whether the app in front has sat paused long enough to stop counting (PausedPlayback), looked at whenever that
+     * may have changed: its session, the app, the profile, a key, and while paused every so often.
+     */
+    private void checkPaused() {
+        mHandler.removeCallbacks(mPausedCheck);
+        long now = SystemClock.elapsedRealtime();
+        long owner = ProfileUsers.ownerSerial(this);
+        int own = mSessions == null || mFrontApp == null ? PausedPlayback.NONE : mSessions.stateOf(mFrontApp);
+        // A kids profile's apps play in its own user: its agent says (nothing once that's stale)
+        ProfilePlayback.Report report = ProfilePlayback.usesAgent(mActiveSerial, owner)
+                ? AgentHub.playback(mActiveSerial, System.currentTimeMillis()) : null;
+        boolean out = !mPaused.update(mFrontApp,
+                PausedPlayback.frontState(mFrontApp, mActiveSerial, owner, own, report), now);
+        if (out != mPausedOut) {
+            addFrontSoFar();
+            mPausedOut = out;
+            restartFront();
+            Log.i(TAG, out ? "Paused for a while: " + mFrontApp + " isn't counted" : "Counting again");
+        }
+        if (mPaused.paused()) {
+            mHandler.postDelayed(mPausedCheck,
+                    out ? PausedPlayback.RECHECK_MS : Math.max(1, mPaused.stopsIn(now)));
+        }
+    }
+
+    /** A key, or the TV woken: someone's using the app in front, so its pause starts over. */
+    private void pauseTouched() {
+        if (!mPaused.paused()) return;
+        mPaused.touched(SystemClock.elapsedRealtime());
+        if (mPausedOut) {
+            checkPaused();
+            return;
+        }
+        // Still counting: only its two minutes start over (no look at the sessions on every key)
+        mHandler.removeCallbacks(mPausedCheck);
+        mHandler.postDelayed(mPausedCheck, PausedPlayback.PAUSED_MS);
+    }
+
+    /** A kids profile's agent said what plays there (AgentHub, main thread). */
+    static void onProfilePlaybackChanged(long serial) {
+        LauncherAccessibilityService service = sInstance;
+        if (service != null && serial == service.mActiveSerial) service.checkPaused();
     }
 
     /**
@@ -2082,6 +2143,7 @@ public class LauncherAccessibilityService extends AccessibilityService {
     private void onUserInput() {
         mLastInputAt = SystemClock.elapsedRealtime();
         mIdleWarned = false;
+        pauseTouched();
     }
 
     private void checkIdle() {
