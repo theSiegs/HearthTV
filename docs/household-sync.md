@@ -208,7 +208,10 @@ there today as a `usage` entry, item `tv:<tv id>:<day>`, value `{package: millis
 left out), every two minutes when it moved. Only that TV writes its item and the counts only grow, so the newest write is
 also the largest. Every TV adds the other TVs' entries for today to its own count, so a kid's minutes are the same on
 every TV, a couple of minutes behind at most. Usage entries leave the log after three days. With Home Assistant set up,
-its rules win outright and neither kind is used (LocalAllowance).
+its rules win outright and the `rules` entries aren't used (LocalAllowance). A paired TV still writes the `usage` entry
+of each kid Home Assistant limits, and reads the others': while Home Assistant can't be reached, every TV takes the
+other TVs' time since Home Assistant's last word off the minutes it gave (HaAllowance.withOtherTvs), so two TVs can't
+each spend what was left.
 
 ## Members
 

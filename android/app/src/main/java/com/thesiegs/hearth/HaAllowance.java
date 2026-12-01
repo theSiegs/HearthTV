@@ -197,6 +197,8 @@ final class HaAllowance {
             if (entry == null) continue;
             try {
                 entry.put(FRONT_AT_KEY, new JSONObject(UsageToday.frontMs(context, key, now)));
+                // And the household's other TVs' time for the kid as of this word (withOtherTvs)
+                entry.put(OTHERS_AT_KEY, new JSONObject(Household.otherUsage(context, key, now)));
                 entry.put(WORD_AT_KEY, now);
             } catch (JSONException e) {
                 Log.w(TAG, "Couldn't keep the time in front for " + key);
@@ -291,8 +293,17 @@ final class HaAllowance {
                 if (lifts != null && lifts.length() > 0) entry.put(LIFTS_KEY, lifts);
                 JSONObject tomorrow = person != null ? person.optJSONObject(TOMORROW_KEY) : null;
                 if (tomorrow != null) entry.put(TOMORROW_KEY, tomorrow);
-                JSONObject base = tomorrow == null ? baseMinutes(time) : null;
+                // Kept beside tomorrow too: a later day like today takes today's (laterDay)
+                JSONObject base = baseMinutes(time);
                 if (base != null) entry.put(BASE_KEY, base);
+                // Tonight's bedtime and wake time, for the nights after it without Home Assistant (bedtimeAgain)
+                JSONObject schedule = person != null ? person.optJSONObject("schedule") : null;
+                JSONObject bedtime = schedule != null ? schedule.optJSONObject("bedtime") : null;
+                if (bedtime != null && HaLocks.parseTime(bedtime.optString("at", null)) != null
+                        && HaLocks.parseTime(bedtime.optString("wake", null)) != null) {
+                    entry.put(BEDTIME_KEY, new JSONObject().put("at", bedtime.optString("at"))
+                            .put("wake", bedtime.optString("wake")));
+                }
                 profiles.put(profileId, entry);
             }
         } catch (JSONException e) {
@@ -424,16 +435,18 @@ final class HaAllowance {
         }
         if (UsageToday.day(now).equals(prefs.getString(DAY_KEY, null))) {
             long checkedAt = prefs.getLong(CHECKED_KEY, now);
+            // The lock Home Assistant named next is over and it has said nothing since: tonight's bedtime is the next
+            entry = withBedtimeAgain(entry, now);
             // Read only when a lift may have ended (Home Assistant quiet past the grace)
             Map<String, Long> front = entry != null && entry.has(LIFTS_KEY)
                     && now - entry.optLong(WORD_AT_KEY, now) >= Allowance.NEXT_LOCK_GRACE_MS
-                    ? UsageToday.frontMs(context, profileKey, now) : null;
+                    ? frontSinceWord(context, entry, profileKey, now) : null;
             // Extra time ended with Home Assistant away: its group is held again, counted down from here
             JSONObject lifted = liftsEnded(entry, now, front);
             if (lifted != null) return staleCountdown(lifted, front);
             // Home Assistant quiet for a while (the router unplugged, say): its minutes are counted down here
             if (now - checkedAt > STALE_AFTER_MS) {
-                return staleCountdown(entry, front != null ? front : UsageToday.frontMs(context, profileKey, now));
+                return staleCountdown(entry, front != null ? front : frontSinceWord(context, entry, profileKey, now));
             }
             return entry;
         }
@@ -441,7 +454,51 @@ final class HaAllowance {
         // runs past midnight, and the new day's minutes are tomorrow's as it last said them, counted down here
         JSONObject carried = carriedOver(entry, now);
         if (carried == null || !carried.has(GROUPS_KEY)) return carried;
-        return staleCountdown(carried, UsageToday.frontMs(context, profileKey, now));
+        return staleCountdown(carried, frontSinceWord(context, carried, profileKey, now));
+    }
+
+    /**
+     * The profile's time in front today on this TV, with what the household's other TVs counted for the kid since
+     * Home Assistant's word ({@link #withOtherTvs}): what staleCountdown and liftsEnded count down by.
+     */
+    private static Map<String, Long> frontSinceWord(Context context, JSONObject entry, String profileKey, long now) {
+        return withOtherTvs(entry, UsageToday.frontMs(context, profileKey, now),
+                Household.otherUsage(context, profileKey, now));
+    }
+
+    /** In an entry: the household's other TVs' time in front for the kid per app (ms) when Home Assistant's word came. */
+    static final String OTHERS_AT_KEY = "others_ms_at";
+
+    /**
+     * [frontNow] (this TV's time in front per app today, ms) with, per app, what the household's other TVs have
+     * counted for the kid since Home Assistant's word ([othersNow], their household usage entries summed, against the
+     * entry's OTHERS_AT_KEY): Home Assistant's minutes left already had their time up to the word, and with it away
+     * each TV would otherwise count only its own, so two TVs could each spend the whole remainder. Their entries
+     * reach this TV a couple of minutes late, so up to that much of their time just before the word is counted twice
+     * (never too little). [frontNow] itself for an entry without the snapshot (kept by an older Hearth) or when the
+     * others have nothing new.
+     */
+    static Map<String, Long> withOtherTvs(JSONObject entry, Map<String, Long> frontNow, Map<String, Long> othersNow) {
+        JSONObject at = entry != null ? entry.optJSONObject(OTHERS_AT_KEY) : null;
+        if (at == null || frontNow == null || othersNow == null || othersNow.isEmpty()) return frontNow;
+        Map<String, Long> out = new HashMap<>(frontNow);
+        for (Map.Entry<String, Long> e : othersNow.entrySet()) {
+            long since = e.getValue() - at.optLong(e.getKey(), 0);
+            if (since > 0) out.merge(e.getKey(), since, Long::sum);
+        }
+        return out;
+    }
+
+    /** Whether Home Assistant's last word gave this profile a group with minutes: a kid it limits. */
+    static boolean hasLimits(Context context, String profileKey) {
+        if (profileKey == null) return false;
+        try {
+            JSONObject entry = new JSONObject(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .getString(PROFILES_KEY, "{}")).optJSONObject(profileKey);
+            return entry != null && entry.has(GROUPS_KEY);
+        } catch (JSONException e) {
+            return false;
+        }
     }
 
     /** Home Assistant's word this old: the TV counts its minutes down itself (staleCountdown). */
@@ -754,14 +811,18 @@ final class HaAllowance {
                 Long until = value != null ? HaLocks.parseTime(value.optString("until", null)) : null;
                 if (until != null && until > now) kept.put(field, value);
             }
+            // One that names no end holds until Home Assistant says otherwise, but not for good: OPEN_HOLD_MS from
+            // its word (an entry without when the word came, from an older Hearth: as before)
             JSONObject lock = locks.optJSONObject("lock");
-            if (lock != null && !kept.has("lock") && HaLocks.parseTime(lock.optString("until", null)) == null) {
+            if (lock != null && !kept.has("lock") && HaLocks.parseTime(lock.optString("until", null)) == null
+                    && (!entry.has(WORD_AT_KEY) || now - entry.optLong(WORD_AT_KEY) < OPEN_HOLD_MS)) {
                 kept.put("lock", lock);
             }
             JSONObject next = locks.optJSONObject("next_lock");
+            Long nextAt = next != null ? HaLocks.parseTime(next.optString("at", null)) : null;
             Long nextUntil = next != null ? HaLocks.parseTime(next.optString("until", null)) : null;
-            if (next != null && HaLocks.parseTime(next.optString("at", null)) != null
-                    && (nextUntil == null || nextUntil > now)) {
+            // Likewise a next lock with no end, from when it was due
+            if (nextAt != null && (nextUntil != null ? nextUntil > now : now - nextAt < OPEN_HOLD_MS)) {
                 kept.put("next_lock", next);
             }
             JSONObject tomorrow = entry.optJSONObject(TOMORROW_KEY);
@@ -772,7 +833,10 @@ final class HaAllowance {
             if (!kept.has("next_lock") && firstAt != null && firstUntil != null && firstUntil > now) {
                 kept.put("next_lock", first);
             }
-            JSONArray groups = newDayGroups(entry);
+            // None of those any more (a second night, a third day): bedtime comes again as it last did
+            JSONObject again = kept.has("next_lock") ? null : bedtimeAgain(entry, now);
+            if (again != null) kept.put("next_lock", again);
+            JSONArray groups = newDayGroups(laterDay(entry, UsageToday.day(now)));
             if (kept.length() == 0 && groups == null) return null;
             JSONObject out = new JSONObject();
             out.put("youtube_minutes_left", JSONObject.NULL);
@@ -783,6 +847,8 @@ final class HaAllowance {
             if (groups != null) {
                 out.put(GROUPS_KEY, groups);
                 out.put(FRONT_AT_KEY, new JSONObject());
+                // The other TVs' time counts from the start of the day too (withOtherTvs)
+                out.put(OTHERS_AT_KEY, new JSONObject());
                 for (int i = 0; i < groups.length(); i++) {
                     JSONObject group = groups.getJSONObject(i);
                     if (group.optInt("minutes_left", 0) <= 0) hold(out, group);
@@ -794,6 +860,124 @@ final class HaAllowance {
         } catch (JSONException e) {
             return null;
         }
+    }
+
+    /**
+     * How long a lock that names no end (the lock Home Assistant sent, or a next lock the TV started itself) holds
+     * with no word from Home Assistant: a day. Then the kid's minutes and bedtime as last known apply again, so a Home
+     * Assistant that is gone for days doesn't hold a TV for good.
+     */
+    static final long OPEN_HOLD_MS = 24 * 60 * 60_000L;
+    /** In an entry: the document's schedule bedtime {at, wake}, tonight's as Home Assistant last said it. */
+    static final String BEDTIME_KEY = "bedtime";
+
+    /**
+     * The last bedtime Home Assistant named (the weekly schedule's {at, wake}; else the entry's next lock when it is
+     * a bedtime with its end), moved on by whole days to the first one whose wake time is still ahead of [now], as a
+     * next lock {at, until, by, kind}: without Home Assistant, bedtime comes every night at the time it last had.
+     * Null when no bedtime with both times is known.
+     */
+    static JSONObject bedtimeAgain(JSONObject entry, long now) throws JSONException {
+        JSONObject bedtime = entry != null ? entry.optJSONObject(BEDTIME_KEY) : null;
+        Long at = bedtime != null ? HaLocks.parseTime(bedtime.optString("at", null)) : null;
+        Long wake = bedtime != null ? HaLocks.parseTime(bedtime.optString("wake", null)) : null;
+        if (at == null || wake == null) {
+            JSONObject next = HaLocks.locksOf(entry).optJSONObject("next_lock");
+            if (next == null || !"bedtime".equals(next.optString("kind"))) return null;
+            at = HaLocks.parseTime(next.optString("at", null));
+            wake = HaLocks.parseTime(next.optString("until", null));
+        }
+        // A night is never a day long: anything else isn't a bedtime to repeat
+        if (at == null || wake == null || wake <= at || wake - at >= OPEN_HOLD_MS) return null;
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        java.time.ZonedDateTime start = java.time.Instant.ofEpochMilli(at).atZone(zone);
+        java.time.ZonedDateTime end = java.time.Instant.ofEpochMilli(wake).atZone(zone);
+        java.time.Instant then = java.time.Instant.ofEpochMilli(now);
+        // By the calendar, so bedtime keeps its time of day across a clock change
+        long days = Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(end, then.atZone(zone)));
+        while (!end.plusDays(days).toInstant().isAfter(then)) days++;
+        return new JSONObject().put("at", start.plusDays(days).toOffsetDateTime().toString())
+                .put("until", end.plusDays(days).toOffsetDateTime().toString())
+                .put("by", "schedule").put("kind", "bedtime");
+    }
+
+    /**
+     * [entry] with {@link #bedtimeAgain} as its next lock, when the next lock Home Assistant named is over (or it
+     * named none) and that bedtime starts after its word: on a day Home Assistant went quiet before School time, the
+     * TV still starts bedtime that night (Allowance.lockedNow, which holds only with no word since it was due).
+     * [entry] itself otherwise.
+     */
+    static JSONObject withBedtimeAgain(JSONObject entry, long now) {
+        if (entry == null || !entry.has(WORD_AT_KEY)) return entry;
+        try {
+            JSONObject next = HaLocks.locksOf(entry).optJSONObject("next_lock");
+            if (next != null) {
+                Long until = HaLocks.parseTime(next.optString("until", null));
+                if (until == null || until > now) return entry;
+            }
+            JSONObject again = bedtimeAgain(entry, now);
+            Long at = again != null ? HaLocks.parseTime(again.optString("at", null)) : null;
+            if (at == null || at <= entry.optLong(WORD_AT_KEY)) return entry;
+            JSONObject out = new JSONObject(entry.toString());
+            JSONObject locks = out.optJSONObject(LOCKS_KEY);
+            if (locks == null) out.put(LOCKS_KEY, locks = new JSONObject());
+            locks.put("next_lock", again);
+            return out;
+        } catch (JSONException e) {
+            return entry;
+        }
+    }
+
+    /**
+     * [entry] for a day after the one its "tomorrow" was for ([today], "YYYY-MM-DD"): Home Assistant named minutes
+     * for two days only, its own (BASE_KEY, without bonus time) and the next. A later day like tomorrow (both
+     * weekdays, or both weekend days) keeps tomorrow's minutes; one like the word's own day takes that day's; one
+     * like neither, each group's fewer of the two. A group with minutes that day and none named for tomorrow keeps
+     * them. [entry] itself on tomorrow's own day, or when tomorrow has no date or nothing else is known.
+     */
+    static JSONObject laterDay(JSONObject entry, String today) throws JSONException {
+        JSONObject tomorrow = entry.optJSONObject(TOMORROW_KEY);
+        JSONArray ahead = tomorrow != null ? tomorrow.optJSONArray("groups") : null;
+        JSONObject base = entry.optJSONObject(BASE_KEY);
+        if (ahead == null || base == null) return entry;
+        java.time.LocalDate known;
+        java.time.LocalDate day;
+        try {
+            known = java.time.LocalDate.parse(tomorrow.optString("date", ""));
+            day = java.time.LocalDate.parse(today);
+        } catch (RuntimeException e) {
+            return entry;
+        }
+        if (!day.isAfter(known) || weekend(day) == weekend(known)) return entry;
+        boolean likeWordDay = weekend(day) == weekend(known.minusDays(1));
+        JSONArray groups = new JSONArray();
+        Set<String> named = new HashSet<>();
+        for (int i = 0; i < ahead.length(); i++) {
+            JSONObject group = ahead.optJSONObject(i);
+            String id = group != null ? group.optString("id", "") : "";
+            if (id.isEmpty()) continue;
+            JSONObject copy = new JSONObject(group.toString());
+            if (base.has(id) && !base.isNull(id)) {
+                int was = Math.max(0, base.optInt(id, 0));
+                boolean none = !group.has("minutes") || group.isNull("minutes");
+                copy.put("minutes", likeWordDay || none ? was : Math.min(was, Math.max(0, group.optInt("minutes", 0))));
+            }
+            named.add(id);
+            groups.put(copy);
+        }
+        for (Iterator<String> ids = base.keys(); ids.hasNext(); ) {
+            String id = ids.next();
+            if (!named.contains(id) && !base.isNull(id)) {
+                groups.put(new JSONObject().put("id", id).put("minutes", Math.max(0, base.optInt(id, 0))));
+            }
+        }
+        JSONObject out = new JSONObject(entry.toString());
+        out.put(TOMORROW_KEY, new JSONObject(tomorrow.toString()).put("groups", groups));
+        return out;
+    }
+
+    private static boolean weekend(java.time.LocalDate day) {
+        return day.getDayOfWeek() == java.time.DayOfWeek.SATURDAY || day.getDayOfWeek() == java.time.DayOfWeek.SUNDAY;
     }
 
     /** A profile's entry in the entity's "profiles" (none: no limit, not locked), as of now. */

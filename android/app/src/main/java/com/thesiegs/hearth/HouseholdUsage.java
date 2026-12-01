@@ -17,6 +17,15 @@ final class HouseholdUsage {
     private HouseholdUsage() {
     }
 
+    /**
+     * Whether a profile's minutes on this TV go to the household's other TVs: a kid with Hearth's own rules, or, on a
+     * TV paired with Home Assistant, one Home Assistant's last word limits (never anyone else: an adult's time stays
+     * on its TV).
+     */
+    static boolean shared(boolean ownRules, boolean paired, boolean limitedByHomeAssistant) {
+        return ownRules || paired && limitedByHomeAssistant;
+    }
+
     /** The entry's item for one TV's minutes on one day. */
     static String item(String tvId, String day) {
         return "tv:" + tvId + ":" + day;

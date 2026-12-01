@@ -216,7 +216,16 @@ only on Hearth's endpoints), every 2 minutes at least. Pairing one TV of a house
 (`app_categories`), for the integration's Video and Games. Each answer carries every profile's minutes left per group,
 and the fewest left in a group holding HearthTube becomes the profile's YouTube allowance. **Unpair** forgets the pairing on the TV; deleting the TV's device in Home Assistant
 removes it there (the TV unpairs itself once Home Assistant has refused its posts for about 10 minutes; a
-restarting Home Assistant refuses them briefly).
+restarting Home Assistant refuses them briefly). A TV also unpairs itself when the whole Hearth integration is removed
+from Home Assistant: at once when Home Assistant says so, else after Home Assistant has answered for a week that it
+has no Hearth integration. Such a TV isn't marked as taken out on purpose, so pairing one TV again pairs the others.
+
+**While Home Assistant can't be reached** the TV keeps its last word. After 10 minutes it counts each group's minutes
+down itself, by its own time in front and the household's other TVs'. A new day starts from the minutes Home Assistant
+named for tomorrow; a later day like tomorrow (both weekdays, or both weekend days) gets the same, one like the day of
+the last word gets that day's, and one like neither gets the fewer of the two. Bedtime comes every night at the time
+Home Assistant last named, until its wake time, and the day after the last word also has its first School time. A lock
+with no end holds for a day after the last word, then lets go.
 
 ## Share Bluetooth with Home Assistant
 

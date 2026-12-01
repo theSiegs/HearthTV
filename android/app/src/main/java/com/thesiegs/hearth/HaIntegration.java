@@ -329,7 +329,54 @@ final class HaIntegration {
         }
     }
 
-    /** Posts the status (blocking); 401s for 10 minutes mean Home Assistant removed this TV, and the TV is unpaired. */
+    /** Since when (Hearth's time) every answer to a status has said the integration isn't there, and how many did. */
+    private static final String GONE_SINCE_KEY = "ha_integration_gone_since";
+    private static final String GONE_COUNT_KEY = "ha_integration_gone_count";
+    /**
+     * Home Assistant answering for this long, and this many times, that it has no Hearth integration means it was
+     * removed there (a week: a setup that fails after an update is mended sooner; the count: a TV that was off all
+     * week hasn't heard it for a week).
+     */
+    static final long UNPAIR_AFTER_GONE_MS = 7 * 24 * 60 * 60_000L;
+    static final int UNPAIR_AFTER_GONE_ANSWERS = 200;
+
+    /** Home Assistant says the household was removed there (410 "removed"): said on purpose, so once is enough. */
+    static boolean saysRemoved(int code, String error) {
+        return code == 410 && "removed".equals(error);
+    }
+
+    /**
+     * Home Assistant answers, but not its Hearth integration: Home Assistant's own 404 (the integration isn't loaded,
+     * so its addresses don't exist), or the integration's 503 "not_set_up" (loaded, with no household). The status
+     * address answers neither while the integration runs.
+     */
+    static boolean saysNoIntegration(int code, String error) {
+        return code == 404 || code == 503 && "not_set_up".equals(error);
+    }
+
+    /** Whether it has said so long and often enough to mean the integration was removed. */
+    static boolean goneLongEnough(long since, int answers, long now) {
+        return since > 0 && now - since >= UNPAIR_AFTER_GONE_MS && answers >= UNPAIR_AFTER_GONE_ANSWERS;
+    }
+
+    /**
+     * The household is gone from Home Assistant: the TV is unpaired and its own rules apply again. Not "left on
+     * purpose": nobody took this TV out, so a household set up again pairs it with the others (HouseholdHa).
+     */
+    private static void integrationRemoved(Context context, SharedPreferences prefs, String why) {
+        Log.w(TAG, "Home Assistant's Hearth integration " + why + ": unpaired");
+        prefs.edit().remove(GONE_SINCE_KEY).remove(GONE_COUNT_KEY).remove(REFUSED_SINCE_KEY).remove(REFUSED_LAST_KEY)
+                .apply();
+        setSecret(context, null);
+        forgetHomeAssistantBlocks(context);
+        Household.onHaChanged(context);
+    }
+
+    /**
+     * Posts the status (blocking); 401s for 10 minutes mean Home Assistant removed this TV, and the TV is unpaired.
+     * So is it when Home Assistant says the household was removed (410), or has answered for a week that it has no
+     * Hearth integration.
+     */
     static Answer postStatus(Context context, String body) {
         String url = statusUrl(context);
         String secret = secret(context);
@@ -355,6 +402,24 @@ final class HaIntegration {
             }
         } else if (answer.code > 0 && prefs.contains(REFUSED_SINCE_KEY)) {
             prefs.edit().remove(REFUSED_SINCE_KEY).remove(REFUSED_LAST_KEY).apply();
+        }
+        if (saysRemoved(answer.code, answer.error())) {
+            integrationRemoved(context, prefs, "was removed");
+        } else if (saysNoIntegration(answer.code, answer.error())) {
+            // By Hearth's time: a clock set forward by hand doesn't make a week of it
+            long now = TvClock.now(context);
+            long since = prefs.getLong(GONE_SINCE_KEY, 0);
+            boolean again = since <= 0 || since > now;
+            if (again) since = now;
+            int answers = again ? 1 : prefs.getInt(GONE_COUNT_KEY, 0) + 1;
+            if (goneLongEnough(since, answers, now)) {
+                integrationRemoved(context, prefs, "has been gone for a week");
+            } else {
+                prefs.edit().putLong(GONE_SINCE_KEY, since).putInt(GONE_COUNT_KEY, answers).apply();
+            }
+        } else if (answer.code > 0 && prefs.contains(GONE_SINCE_KEY)) {
+            // Any other answer (the integration's own, or a refusal): it is there
+            prefs.edit().remove(GONE_SINCE_KEY).remove(GONE_COUNT_KEY).apply();
         }
         return answer;
     }
@@ -389,6 +454,8 @@ final class HaIntegration {
         if (code == 200 && body != null) {
             return body.optBoolean("changed", false) ? WaitResult.CHANGED : WaitResult.NOT_CHANGED;
         }
+        // The household was removed there: the status is posted at once and hears it (postStatus)
+        if (code == 410) return WaitResult.CHANGED;
         return code == 404 ? WaitResult.UNSUPPORTED : WaitResult.FAILED;
     }
 

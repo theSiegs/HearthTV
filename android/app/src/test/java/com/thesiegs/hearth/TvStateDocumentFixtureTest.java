@@ -143,7 +143,12 @@ public class TvStateDocumentFixtureTest {
         evening.getJSONObject("time").remove("base_minutes");
         evening.getJSONObject("time").getJSONArray("categories").getJSONObject(0).remove("limit");
         entry = HaAllowance.profilesFromDocument(state).getJSONObject("user:10");
-        assertNull(HaAllowance.carriedOver(entry, morning));
+        // (the coming night's bedtime is all that is carried: bedtime comes again every night, OfflineGapsTest)
+        JSONObject carried = HaAllowance.carriedOver(entry, morning);
+        assertFalse(carried.has(HaAllowance.GROUPS_KEY));
+        assertFalse(Allowance.lockedNow(carried, morning));
+        assertNull(HaAllowance.valuesOf(carried, null, morning).timeUpGroup("com.example.game", morning));
+        assertEquals("bedtime", carried.getJSONObject(HaAllowance.LOCKS_KEY).getJSONObject("next_lock").getString("kind"));
     }
 
     @Test

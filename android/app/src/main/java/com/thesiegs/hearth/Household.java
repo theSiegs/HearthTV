@@ -531,8 +531,14 @@ final class Household {
         long now = TvClock.now(sContext);
         String item = HouseholdUsage.item(store.tvId(), UsageToday.day(now));
         int sent = 0;
+        boolean paired = HaIntegration.isPaired(sContext);
         for (Map.Entry<String, String> person : local(sContext).profiles().entrySet()) {
-            if (LocalAllowance.rules(sContext, person.getValue()) == null) continue;
+            // A kid with Hearth's own rules, or one Home Assistant limits: with Home Assistant away, the other TVs
+            // count this TV's time against its last word (HaAllowance.withOtherTvs)
+            if (!HouseholdUsage.shared(LocalAllowance.rules(sContext, person.getValue()) != null, paired,
+                    paired && HaAllowance.hasLimits(sContext, person.getValue()))) {
+                continue;
+            }
             Map<String, Long> ms = UsageToday.frontMs(sContext, person.getValue(), now);
             ms.remove(sContext.getPackageName());
             if (ms.isEmpty()) continue;

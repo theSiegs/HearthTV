@@ -712,7 +712,8 @@ final class HaStatusReporter {
         }
         // Retry with the next change or heartbeat
         mLastSent = null;
-        if (answer.code == 401) mHandler.post(() -> HaBridgeService.sync(mContext));
+        // Unpaired by that answer (removed in Home Assistant): the link stops
+        if (answer.code == 401 || !HaIntegration.isPaired(mContext)) mHandler.post(() -> HaBridgeService.sync(mContext));
     }
 
 }

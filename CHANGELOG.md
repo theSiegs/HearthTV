@@ -7,6 +7,12 @@
 
 ### TV
 
+- **Days without Home Assistant.** A TV paired with Home Assistant keeps its last word while Home Assistant can't be reached. Four things about that are mended:
+  - A kid's minutes are shared between the TVs again. Each TV used to count only its own time against what Home Assistant last gave, so two TVs could each spend all that was left. Each TV now also takes off what the household's other TVs counted since then.
+  - Bedtime comes every night. Only the one next lock Home Assistant had named ever started, so a day that began with School time had no bedtime that night, and later nights had none either. Bedtime now comes again each night at the time Home Assistant last named, until its wake time.
+  - A third day and later no longer always get the second day's minutes. A day like the one Home Assistant named minutes for (both weekdays, or both weekend days) gets those; one like the day of its last word gets that day's; one like neither gets the fewer of the two.
+  - A lock with no end (a lock entity that doesn't say when it ends) held the TV until Home Assistant came back, for days if need be. It now holds for a day after Home Assistant's last word.
+- **A removed Hearth integration unpairs the TV.** A TV whose integration was removed from Home Assistant kept its last word for good. It now unpairs itself after Home Assistant has answered for a week that it has no Hearth integration (and at once when Home Assistant says the household was removed, which a coming integration release does), and goes back to its own rules. Pairing one TV again pairs the household's others.
 - **Now playing in a kids profile.** A kids profile's apps play in its own Android user, whose media sessions Hearth can't see, so Home Assistant showed the TV idle there while Netflix or HearthTube played. Hearth in that profile now tells Hearth what plays (app, playing or paused, title, artist, album, length and position) as it changes and every minute while it plays, and the TV's status and the phone remote take it from there. A profile whose Hearth goes quiet for two minutes counts as nothing playing. Adult profiles are unchanged.
 
 ## 2026.11.59
