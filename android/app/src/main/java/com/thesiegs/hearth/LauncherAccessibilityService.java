@@ -243,8 +243,7 @@ public class LauncherAccessibilityService extends AccessibilityService {
     private HaNotificationOverlay mHaOverlay;
 
     // Idle standby
-    private long mLastInputAt = SystemClock.elapsedRealtime();
-    private boolean mIdleWarned = false;
+    private final InputIdle mIdle = new InputIdle(mPaused, SystemClock.elapsedRealtime());
 
     // Remote button remapping
     private KeyCaptureCallback mCapture;
@@ -941,10 +940,15 @@ public class LauncherAccessibilityService extends AccessibilityService {
         }
     }
 
-    /** A key, or the TV woken: someone's using the app in front, so its pause starts over. */
+    /** The TV woken: someone's using the app in front, so its pause starts over. */
     private void pauseTouched() {
         if (!mPaused.paused()) return;
         mPaused.touched(SystemClock.elapsedRealtime());
+        pauseStartedOver();
+    }
+
+    /** A paused app's wait started over (a key, or the TV woken): counted again, and looked at when it's up. */
+    private void pauseStartedOver() {
         if (mPausedOut) {
             checkPaused();
             return;
@@ -2140,33 +2144,40 @@ public class LauncherAccessibilityService extends AccessibilityService {
         if (service != null) service.onUserInput();
     }
 
+    /** A key or remote navigation: idle standby's wait and a paused app's start over (InputIdle). */
     private void onUserInput() {
-        mLastInputAt = SystemClock.elapsedRealtime();
-        mIdleWarned = false;
-        pauseTouched();
+        if (mIdle.input(SystemClock.elapsedRealtime())) pauseStartedOver();
     }
 
     private void checkIdle() {
         int minutes = getIdleStandbyMinutes(this);
         PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        if (minutes <= 0 || power == null || !power.isInteractive()) {
-            onUserInput();
+        // Idle standby off or the screen off: nobody pressed anything, so only the idle wait starts again, never a
+        // paused app's (InputIdle)
+        boolean off = minutes <= 0 || power == null || !power.isInteractive();
+        if (off && !mPaused.paused()) {
+            mIdle.restart(SystemClock.elapsedRealtime());
             return;
         }
         AudioManager audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         if (isMediaPlaying() || audio != null && audio.isMusicActive()) {
-            // Watching something counts as activity
+            // Watching something counts as activity, for an app in front that says it's paused too: with a session
+            // playing or sound coming out, it isn't a video left paused
             onUserInput();
             return;
         }
+        if (off) {
+            mIdle.restart(SystemClock.elapsedRealtime());
+            return;
+        }
 
-        long idleFor = SystemClock.elapsedRealtime() - mLastInputAt;
+        long idleFor = mIdle.idleFor(SystemClock.elapsedRealtime());
         long limit = minutes * 60_000L;
         if (idleFor >= limit) {
-            onUserInput();
+            mIdle.restart(SystemClock.elapsedRealtime());
             sleepNow();
-        } else if (!mIdleWarned && idleFor >= limit - IDLE_WARNING_MS) {
-            mIdleWarned = true;
+        } else if (!mIdle.warned() && idleFor >= limit - IDLE_WARNING_MS) {
+            mIdle.setWarned();
             Toast.makeText(this, R.string.idle_sleep_warning, Toast.LENGTH_LONG).show();
         }
     }
