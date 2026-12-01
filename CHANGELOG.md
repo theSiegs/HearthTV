@@ -3,6 +3,12 @@
 > **Draft.** Hearth is in early development and this document is a draft: features, settings and
 > setup steps may change or be incomplete.
 
+## Unreleased
+
+### TV
+
+- **Now playing in a kids profile.** A kids profile's apps play in its own Android user, whose media sessions Hearth can't see, so Home Assistant showed the TV idle there while Netflix or HearthTube played. Hearth in that profile now tells Hearth what plays (app, playing or paused, title, artist, album, length and position) as it changes and every minute while it plays, and the TV's status and the phone remote take it from there. A profile whose Hearth goes quiet for two minutes counts as nothing playing. Adult profiles are unchanged.
+
 ## 2026.11.59
 
 ### TV

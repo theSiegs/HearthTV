@@ -160,6 +160,12 @@ public class HaBridgeService extends Service {
         if (status != null) status.onProfileChanged();
     }
 
+    /** What plays in a profile's own user changed, as its agent said (main thread). */
+    static void onProfilePlaybackChanged(long serial) {
+        HaStatusReporter status = sStatus;
+        if (status != null) status.onProfilePlaybackChanged(serial);
+    }
+
     /** Posts the status now for a fresh answer (main thread); nothing when the reporter isn't running. */
     static void refreshNow() {
         HaStatusReporter status = sStatus;

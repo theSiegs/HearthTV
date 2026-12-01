@@ -317,6 +317,9 @@ public class AgentService extends Service {
                         "duration", durationMs, "position", positionMs));
             }
         });
+        // What plays here now (any app's but Hearth's, HearthTube's too), for Hearth's status and remote API, which
+        // can't see this user's sessions (the same notification access)
+        mNowPlaying = new ProfilePlayback.Watcher(this, mHandler, this::send);
         mHandler.post(mPlayingTick);
         mWatchNextObserver = new ContentObserver(mHandler) {
             @Override
@@ -442,6 +445,7 @@ public class AgentService extends Service {
                 mSendCalendar.run();
             });
             mHandler.postDelayed(mPing, PING_MS);
+            mHandler.post(mNowPlaying::resend);
             while ((line = in.readLine()) != null) onMessage(new JSONObject(line));
         } catch (Exception e) {
             Log.i(TAG, "Hearth unreachable: " + e.getMessage());
@@ -590,11 +594,13 @@ public class AgentService extends Service {
 
     private PlayingClock mPlaying;
     private PlaybackRecorder mPlayback;
+    private ProfilePlayback.Watcher mNowPlaying;
     /** Starts counting and recording once notification access is there, and hands over what's played so far. */
     private final Runnable mPlayingTick = new Runnable() {
         @Override
         public void run() {
             if (mPlaying.ensureStarted()) mPlaying.flush();
+            mNowPlaying.ensureStarted();
             // Its callbacks run on the main thread (its own handler); starting it twice changes nothing
             new Handler(getMainLooper()).post(() -> {
                 if (mRunning) mPlayback.ensureStarted();
@@ -646,6 +652,7 @@ public class AgentService extends Service {
     public void onDestroy() {
         mRunning = false;
         if (mPlaying != null) mHandler.post(mPlaying::stop);
+        if (mNowPlaying != null) mHandler.post(mNowPlaying::stop);
         // On the main thread, where its callbacks run
         if (mPlayback != null) mPlayback.stop();
         // Ends the socket thread's read, so it stops handling Hearth's messages and Hearth sees the agent go.

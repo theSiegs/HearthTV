@@ -33,7 +33,8 @@ import java.util.Objects;
 
 /**
  * Pushes what the TV is doing to Home Assistant: foreground app, now playing (from any app's media session, which
- * needs notification access), Google TV profile, kids profile, screen time lock, screen on/off, usage today and each
+ * needs notification access; a kids profile's, which play in its own Android user, as Hearth's agent there reports
+ * them: ProfilePlayback), Google TV profile, kids profile, screen time lock, screen on/off, usage today and each
  * app's Android category. Sent on change (debounced) and as a heartbeat. Paired with the Hearth integration
  * ({@link HaIntegration}), it goes there with the TV's secret, and the answer is each profile's limits (kept as the
  * allowance HearthTube enforces). Without a pairing it sends nothing (the older webhook way is retired).
@@ -100,6 +101,12 @@ final class HaStatusReporter {
         final PlaybackState playback;
         final MediaMetadata metadata;
         final boolean nowPlayingAvailable;
+        /**
+         * The active profile is another Android user's (a kids profile), whose sessions Hearth can't see here: its
+         * agent's report says what plays (null when the agent hasn't said), and the fields above are unused.
+         */
+        final boolean fromProfile;
+        final ProfilePlayback.Report profilePlayback;
 
         Snapshot(HaStatusReporter reporter, MediaController playing) {
             screenOn = reporter.mScreenOn;
@@ -111,6 +118,9 @@ final class HaStatusReporter {
             playback = playing != null ? playing.getPlaybackState() : null;
             metadata = playing != null ? playing.getMetadata() : null;
             nowPlayingAvailable = reporter.mSessionManager != null;
+            long active = ProfileUsers.serialOfKey(LauncherAccessibilityService.getActiveProfileKey(reporter.mContext));
+            fromProfile = ProfilePlayback.usesAgent(active, ProfileUsers.ownerSerial(reporter.mContext));
+            profilePlayback = fromProfile ? AgentHub.playback(active, System.currentTimeMillis()) : null;
         }
     }
 
@@ -321,6 +331,13 @@ final class HaStatusReporter {
         BedtimeHeadsUp.schedule(mContext);
     }
 
+    /** What plays in a profile's own user changed (its agent said): sent when that's the profile in front. */
+    void onProfilePlaybackChanged(long serial) {
+        if (serial == ProfileUsers.serialOfKey(LauncherAccessibilityService.getActiveProfileKey(mContext))) {
+            scheduleSend();
+        }
+    }
+
     private void setControllers(List<MediaController> controllers) {
         for (MediaController controller : mControllers) controller.unregisterCallback(mControllerCallback);
         mControllers.clear();
@@ -437,6 +454,50 @@ final class HaStatusReporter {
         }
         if (localRules.length() > 0) status.put("local_rules", localRules);
 
+        if (s.fromProfile) {
+            putProfileMedia(status, s, pm);
+        } else {
+            putOwnMedia(status, s, pm);
+        }
+        status.put("pin_lockouts", HaParentPins.lockouts(mContext));
+        // The parent PINs' hashes come in the answer only when they changed since these
+        status.put("parent_pins_version", HaParentPins.version(mContext));
+        // What this TV does beyond what every TV did before caps: its state document carries notices
+        status.put("caps", new JSONArray(CAPS));
+        // Contract 3: which app this is (checked against the one locked at pairing)
+        status.put("client", HaIntegration.clientJson(mContext));
+        // "Share Bluetooth with Home Assistant": this TV's value and what it comes to; while on, how ESPHome reaches
+        // the proxy, with its key (BtProxy; the cap bluetooth_proxy)
+        status.put("bluetooth_proxy", BtProxy.statusJson(mContext));
+        return status;
+    }
+
+    /**
+     * The active kids profile's now playing, from its agent in that user (ProfilePlayback): the same fields as the
+     * owner's sessions give. No report from the agent: nothing playing, and now playing not available.
+     */
+    private void putProfileMedia(JSONObject status, Snapshot s, PackageManager pm) throws JSONException {
+        ProfilePlayback.Report r = s.profilePlayback != null ? s.profilePlayback : ProfilePlayback.NOTHING;
+        boolean idle = r.isIdle();
+        status.put("state", !s.screenOn ? "off" : idle ? ProfilePlayback.IDLE : r.state);
+        String app = idle ? null : label(pm, r.packageName);
+        // The owner's user may not have the app: then the name the profile's user has for it
+        if (app != null && app.equals(r.packageName) && r.label != null) app = r.label;
+        status.put("media_app", nullable(app));
+        status.put("media_title", nullable(idle ? null : r.title));
+        status.put("media_artist", nullable(idle ? null : r.artist));
+        status.put("media_album", nullable(idle ? null : r.album));
+        status.put("media_duration_s", idle ? JSONObject.NULL : r.durationMs / 1000);
+        MediaPosition position = idle || r.positionMs < 0 ? null : MediaPosition.atWall(mLastPosition, r.packageName,
+                ProfilePlayback.playbackStateOf(r.state), r.positionMs, r.speed, r.positionAt);
+        mLastPosition = position;
+        status.put("media_position_s", position == null ? JSONObject.NULL : position.positionMs / 1000);
+        status.put("media_position_at", position == null ? JSONObject.NULL : position.at);
+        status.put("now_playing_available", s.profilePlayback != null);
+    }
+
+    /** Now playing from the media sessions Hearth sees in the owner's user. */
+    private void putOwnMedia(JSONObject status, Snapshot s, PackageManager pm) throws JSONException {
         String state = "idle";
         if (s.playback != null) {
             switch (s.playback.getState()) {
@@ -470,17 +531,6 @@ final class HaStatusReporter {
         status.put("media_position_s", position == null ? JSONObject.NULL : position.positionMs / 1000);
         status.put("media_position_at", position == null ? JSONObject.NULL : position.at);
         status.put("now_playing_available", s.nowPlayingAvailable);
-        status.put("pin_lockouts", HaParentPins.lockouts(mContext));
-        // The parent PINs' hashes come in the answer only when they changed since these
-        status.put("parent_pins_version", HaParentPins.version(mContext));
-        // What this TV does beyond what every TV did before caps: its state document carries notices
-        status.put("caps", new JSONArray(CAPS));
-        // Contract 3: which app this is (checked against the one locked at pairing)
-        status.put("client", HaIntegration.clientJson(mContext));
-        // "Share Bluetooth with Home Assistant": this TV's value and what it comes to; while on, how ESPHome reaches
-        // the proxy, with its key (BtProxy; the cap bluetooth_proxy)
-        status.put("bluetooth_proxy", BtProxy.statusJson(mContext));
-        return status;
     }
 
     /**
@@ -514,6 +564,13 @@ final class HaStatusReporter {
                 long updatedElapsed, long elapsedNow, long wallNow) {
             if (positionMs < 0) return null;
             long at = updatedElapsed > 0 ? wallNow - Math.max(0, elapsedNow - updatedElapsed) : wallNow;
+            return atWall(last, packageName, state, positionMs, speed, at);
+        }
+
+        /** The same, with when the position was true already on the wall clock ([at], epoch ms). */
+        static MediaPosition atWall(MediaPosition last, String packageName, int state, long positionMs, float speed,
+                long at) {
+            if (positionMs < 0) return null;
             if (last != null && last.state == state && last.speed == speed
                     && Objects.equals(last.packageName, packageName)) {
                 long expected = last.positionMs + (state == PlaybackState.STATE_PLAYING

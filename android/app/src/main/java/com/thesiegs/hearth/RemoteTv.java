@@ -32,8 +32,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * The TV for the remote API ({@link RemoteSession.Tv}), in the TV owner's user: the media sessions it sees (through
  * Hearth's notification access), the volume, the app in front and the active profile. A kids profile is another
- * Android user, whose media sessions this user can't see or control: there the state carries what Hearth's agent last
- * reported playing (title, position) with no actions, and apps open through the agent.
+ * Android user, whose media sessions this user can't see or control: there the state carries what Hearth's agent there
+ * says plays (ProfilePlayback; from an agent that doesn't say, what it last recorded playing) with no actions, and apps
+ * open through the agent.
  */
 final class RemoteTv implements RemoteSession.Tv {
     /** A kids profile's report counts as playing for this long after it was sent. */
@@ -166,6 +167,23 @@ final class RemoteTv implements RemoteSession.Tv {
         JSONObject actions = new JSONObject().put("seek", false).put("next", false).put("prev", false)
                 .put("playPause", false);
         long serial = otherSerial();
+        ProfilePlayback.Report now = serial >= 0 ? AgentHub.playback(serial, System.currentTimeMillis()) : null;
+        if (now != null) {
+            boolean idle = now.isIdle();
+            boolean playing = !idle && ProfilePlayback.PLAYING.equals(now.state);
+            boolean positioned = !idle && now.positionMs >= 0;
+            s.put("title", idle ? JSONObject.NULL : nullable(now.title));
+            String subtitle = now.artist != null ? now.artist : now.album;
+            s.put("subtitle", idle ? JSONObject.NULL : nullable(subtitle));
+            s.put("artId", JSONObject.NULL);
+            s.put("playing", playing);
+            s.put("durationMs", !idle && now.durationMs > 0 ? now.durationMs : JSONObject.NULL);
+            s.put("positionMs", positioned ? now.positionMs : JSONObject.NULL);
+            s.put("positionAtMs", positioned ? now.positionAt : JSONObject.NULL);
+            s.put("speed", playing ? (double) now.speed : 0.0);
+            s.put("actions", actions);
+            return;
+        }
         if (serial >= 0) {
             AgentHub.LastPlayed last = AgentHub.lastPlayed(serial);
             boolean fresh = last != null && System.currentTimeMillis() - last.at < AGENT_PLAYED_FRESH_MS;

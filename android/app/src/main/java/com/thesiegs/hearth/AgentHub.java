@@ -54,6 +54,11 @@ import java.util.regex.Pattern;
  * {"type":"ping"}, {"type":"playing","package":"…","ms":n} (an app played that long in the profile's user),
  * {"type":"played","package":"…","title":"…","subtitle":"…","duration":ms,"position":ms} (what plays there, for the
  * profile's watch history),
+ * {"type":"playback","state":"playing|paused|idle","package":"…","label":"…","title":"…","artist":"…","album":"…",
+ * "duration":ms,"position":ms,"positionAt":epoch ms,"speed":f} (the media session shown as now playing in the
+ * profile's user, any app's but Hearth's, which the owner's user can't see: sent when it changes and every minute
+ * while it isn't idle; only state when idle, and without a key the session doesn't say. Hearth keeps the last one per
+ * agent until it disconnects, and takes one with no word for two minutes as idle: ProfilePlayback),
  * {"type":"started","t":ms,"v":"id","title":"…","ch":"…","cid":"…","pa":bool} (a video HearthTube started there, for the
  * parent's log: StartedLog), {"type":"kid_blocks","blocks":"{…}"} (what HearthTube there hid or blocked itself, the
  * whole list: KidBlocks), {"type":"opened","ok":bool}, {"type":"speech","package":"…","text":"…"} (what an app said through
@@ -85,6 +90,8 @@ final class AgentHub {
     private static final Map<Long, List<Map<String, Object>>> sWatchNext = new ConcurrentHashMap<>();
     private static final Map<Long, Boolean> sVoiceDefault = new ConcurrentHashMap<>();
     private static final Map<Long, CalendarReport> sCalendars = new ConcurrentHashMap<>();
+    /** What plays in each profile's user, as its agent last said (ProfilePlayback). */
+    private static final Map<Long, ProfilePlayback.Kept> sPlayback = new ConcurrentHashMap<>();
     private static volatile String sListening;
     private static final ExecutorService SENDER = Executors.newSingleThreadExecutor();
     /** Keeps what a kids profile's agent reports in WatchHistory, off the connection's thread. */
@@ -271,6 +278,15 @@ final class AgentHub {
                         HISTORY.execute(() -> KidBlocks.record(sContext, profile, blocks));
                         break;
                     }
+                    case "playback": {
+                        // What plays in this profile's user now (Hearth's own sessions are the owner's user's)
+                        long now = System.currentTimeMillis();
+                        ProfilePlayback.Report report = ProfilePlayback.parse(message, now);
+                        if (report == null || serial == ProfileUsers.ownerSerial(sContext)) break;
+                        sPlayback.put(serial, new ProfilePlayback.Kept(report, now));
+                        playbackChanged(serial);
+                        break;
+                    }
                     case "played": {
                         // What plays in this profile's user, into its own watch history (never an adult's: the
                         // owner's user is Hearth's own recorder's)
@@ -308,7 +324,11 @@ final class AgentHub {
         } catch (Exception e) {
             Log.i(TAG, "Agent connection ended: " + e.getMessage());
         } finally {
-            if (connection != null) sConnections.remove(connection.serial, connection);
+            // Its playback goes with it (not when a newer connection of the same agent took its place)
+            if (connection != null && sConnections.remove(connection.serial, connection)
+                    && sPlayback.remove(connection.serial) != null) {
+                playbackChanged(connection.serial);
+            }
             closeQuietly(socket);
         }
     }
@@ -328,6 +348,20 @@ final class AgentHub {
 
     static LastPlayed lastPlayed(long serial) {
         return sLastPlayed.get(serial);
+    }
+
+    /**
+     * What plays in the profile's user now, as its agent says: null when it hasn't said (not connected, or no
+     * notification access there); idle once its last word is stale (ProfilePlayback.current).
+     */
+    static ProfilePlayback.Report playback(long serial, long now) {
+        return ProfilePlayback.current(sPlayback.get(serial), now);
+    }
+
+    /** A profile's playback changed: the remote API's state, and Hearth's status when it's the profile in front. */
+    private static void playbackChanged(long serial) {
+        RemoteApiService.stateChanged();
+        new Handler(Looper.getMainLooper()).post(() -> HaBridgeService.onProfilePlaybackChanged(serial));
     }
 
     /** What an agent says plays in its profile, checked: the agent is another user's app, so nothing is taken as is. */
@@ -367,7 +401,7 @@ final class AgentHub {
     }
 
     /** A title or episode as kept: on one line, without control characters, cut to a sane length; null if empty. */
-    private static String playedText(Object value) {
+    static String playedText(Object value) {
         if (!(value instanceof String)) return null;
         StringBuilder out = new StringBuilder();
         String text = (String) value;
