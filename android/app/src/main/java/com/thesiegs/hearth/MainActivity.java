@@ -741,6 +741,10 @@ public class MainActivity extends FlutterActivity {
                 HaIntegration.unpair(this);
                 return null;
             });
+            // "Stop using Home Assistant?" answered Unpair, after the Parent PIN: refused in a kids profile, or when
+            // nothing is asked any more (Hearth answered again)
+            case "answerHaUnpairAsk" -> answerFrom(sIoExecutor, result,
+                    () -> HaIntegration.answerUnpairAsk(this, true));
             case "getButtonMappings" -> result.success(ButtonMapper.getJson(this));
             case "setButtonMappings" -> setButtonMappings(call.arguments(), result);
             case "captureButton" -> captureButton(result);

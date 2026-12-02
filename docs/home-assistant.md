@@ -216,9 +216,15 @@ only on Hearth's endpoints), every 2 minutes at least. Pairing one TV of a house
 (`app_categories`), for the integration's Video and Games. Each answer carries every profile's minutes left per group,
 and the fewest left in a group holding HearthTube becomes the profile's YouTube allowance. **Unpair** forgets the pairing on the TV; deleting the TV's device in Home Assistant
 removes it there (the TV unpairs itself once Home Assistant has refused its posts for about 10 minutes; a
-restarting Home Assistant refuses them briefly). A TV also unpairs itself when the whole Hearth integration is removed
-from Home Assistant: at once when Home Assistant says so, else after Home Assistant has answered for a week that it
-has no Hearth integration. Such a TV isn't marked as taken out on purpose, so pairing one TV again pairs the others.
+restarting Home Assistant refuses them briefly). When the whole Hearth integration seems removed from Home Assistant
+(Home Assistant says the household was removed, a `410 {"error": "removed"}`, or it has answered for a week and 200
+statuses only that it has no Hearth integration: a 404, or `503 not_set_up`), the TV doesn't unpair itself: Hearth's
+notification Bell asks an adult "Stop using Home Assistant on this TV?" (HaUnpairAsk). **Unpair** asks for the Parent
+PIN, then unpairs; such a TV isn't marked as taken out on purpose, so pairing one TV again pairs the others. **Keep**
+(or dismissing it) hides it for 24 hours, then it is asked again while it still holds. A normal (2xx) answer from the
+integration drops the question at once. Until an adult answers Unpair the TV stays paired and keeps Home Assistant's
+last word, as below. The question and when to ask next last across restarts. In a kids profile it isn't listed, doesn't
+pop up and can't be answered.
 
 **While Home Assistant can't be reached** the TV keeps its last word. After 10 minutes it counts each group's minutes
 down itself, by its own time in front and the household's other TVs'. A new day starts from the minutes Home Assistant

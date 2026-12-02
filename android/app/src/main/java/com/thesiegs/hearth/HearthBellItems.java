@@ -21,11 +21,18 @@ final class HearthBellItems {
     static final String JOIN_HA_KEY = PREFIX + "household-join-ha";
     /** A household notification's key: this, its item, "|" and its person (an item never holds a "|"). */
     private static final String NOTICE_PREFIX = PREFIX + "notice:";
+    /**
+     * Home Assistant's Hearth seems to be gone: should this TV stop using it (HaUnpairAsk)? {@link #ALLOW} is Unpair
+     * (after the Parent PIN), {@link #DENY} and clearing it are Keep (asked again in a day). Adults only.
+     */
+    static final String UNPAIR_KEY = PREFIX + "ha-unpair";
     static final int ALLOW = 0;
     static final int DENY = 1;
 
     /** When the waiting request came, so it sorts among the apps' notifications. */
     private static long sJoinPosted;
+    /** The question whether to unpair popped up for this due time (HaIntegration.unpairAskDueAt) already. */
+    private static long sUnpairPopped = -1;
 
     private HearthBellItems() {
     }
@@ -81,6 +88,8 @@ final class HearthBellItems {
      */
     static void profileChanged(Context context) {
         Household.noticesProfileChanged(context);
+        // The question whether to unpair: listed for an adult who came on (popped up once), gone for a kid
+        if (HaIntegration.unpairAskReason(context) != null) unpairAskChanged(context, true);
         String joiner = HouseholdJoining.requestName();
         if (joiner == null) return;
         LauncherNotificationListenerService.hearthItemsChanged();
@@ -88,6 +97,36 @@ final class HearthBellItems {
             LauncherNotificationListenerService.popUpHearthItem(context.getString(R.string.household_join_bell_app),
                     context.getString(R.string.household_join_bell_title, joiner), joinText(context));
         }
+    }
+
+    /**
+     * The question whether to unpair came, went or was answered ({@code changed}: the Bell's list changes), or a status
+     * was heard while it is pending. Once it is due (at once, or a day after Keep) it pops up once for that time, only
+     * while an adult is on: never over a kid in a kids profile.
+     */
+    static void unpairAskChanged(Context context, boolean changed) {
+        long due = HaIntegration.unpairAskDueAt(context);
+        boolean shows = HaIntegration.unpairAskShows(context);
+        boolean fresh;
+        synchronized (HearthBellItems.class) {
+            fresh = shows && due != sUnpairPopped;
+            if (fresh) sUnpairPopped = due;
+        }
+        if (changed || fresh) LauncherNotificationListenerService.hearthItemsChanged();
+        if (fresh) {
+            String[] shown = unpairTexts(context);
+            if (shown != null) LauncherNotificationListenerService.popUpHearthItem(shown[0], shown[1], shown[2]);
+        }
+    }
+
+    /** The question whether to unpair: its app name, title and text, or null when none is pending. */
+    private static String[] unpairTexts(Context context) {
+        String reason = HaIntegration.unpairAskReason(context);
+        if (reason == null) return null;
+        return new String[] {context.getString(R.string.ha_notice_bell_app),
+                context.getString(R.string.ha_unpair_ask_title),
+                context.getString(HaUnpairAsk.REMOVED.equals(reason) ? R.string.ha_unpair_ask_text_removed
+                        : R.string.ha_unpair_ask_text_gone)};
     }
 
     /** A household notification that came from another TV pops up (Household decides when). */
@@ -135,6 +174,19 @@ final class HearthBellItems {
             actions.add(action(ALLOW, context.getString(R.string.household_join_ha_give)));
             actions.add(action(DENY, context.getString(R.string.household_join_ha_keep)));
             question.put("actions", actions);
+            list.add(question);
+        }
+        String[] unpair = HaIntegration.unpairAskShows(context) ? unpairTexts(context) : null;
+        if (unpair != null) {
+            // Clearing it is Keep: asked again in a day. Unpair opens the Parent PIN pad first
+            Map<String, Object> question = item(context, UNPAIR_KEY, unpair[0], unpair[1], unpair[2],
+                    System.currentTimeMillis(), false);
+            List<Map<String, Object>> actions = new ArrayList<>();
+            actions.add(action(ALLOW, context.getString(R.string.ha_unpair_ask_unpair)));
+            actions.add(action(DENY, context.getString(R.string.ha_unpair_ask_keep)));
+            question.put("actions", actions);
+            // It acts on the whole TV: the Bell opens its options on Dismiss
+            question.put("carefulActions", true);
             list.add(question);
         }
         String[] otherHa = HouseholdJoining.otherHaQuestion();
@@ -201,6 +253,7 @@ final class HearthBellItems {
             return Household.pressNotice(context, notice[1], notice[0], action);
         }
         if (action != ALLOW && action != DENY) return false;
+        if (UNPAIR_KEY.equals(key)) return answerUnpair(context, action == ALLOW);
         // Adults only: a kids profile's Bell never lists a TV asking to join, and nothing it sends answers one
         if (isJoin(key) && ProfileUsers.isKids(context)) return false;
         if (JOIN_KEY.equals(key)) {
@@ -233,11 +286,25 @@ final class HearthBellItems {
      * Bell.
      */
     static boolean dismiss(Context context, String key) {
+        if (UNPAIR_KEY.equals(key)) return answerUnpair(context, false);
         if (isJoin(key) && ProfileUsers.isKids(context)) return false;
         String[] notice = noticeOf(key);
         if (notice == null) return open(context, key, DENY);
         if (HouseholdNotices.requestIdOf(notice[0]) != null) return Household.answerJoin(context, notice[0], false);
         Household.clearNotice(context, notice[1], notice[0]);
+        return true;
+    }
+
+    /**
+     * The question whether to unpair answered in the Bell. Never in a kids profile. Keep (or clearing it) hides it for
+     * a day; Unpair brings Hearth to the front for the Parent PIN, and only then unpairs (answerHaUnpairAsk).
+     */
+    private static boolean answerUnpair(Context context, boolean unpair) {
+        if (ProfileUsers.isKids(context) || HaIntegration.unpairAskReason(context) == null) return false;
+        if (!unpair) return HaIntegration.answerUnpairAsk(context, false);
+        Map<String, Object> press = new HashMap<>();
+        press.put("unpairAsk", true);
+        MainActivity.openNoticePress(context, press);
         return true;
     }
 

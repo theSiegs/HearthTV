@@ -9,6 +9,12 @@
     <!-- The Hearth integration's notices in the Bell (HaNotices), and on a TV not paired with it when a button is pressed -->
     <string name="ha_notice_bell_app">Hearth</string>
     <string name="ha_notice_use_phone">Answer this on your phone</string>
+    <!-- Home Assistant's Hearth seems to be gone (HaUnpairAsk): the Bell asks an adult whether this TV should stop using it -->
+    <string name="ha_unpair_ask_title">Stop using Home Assistant on this TV?</string>
+    <string name="ha_unpair_ask_text_removed">Home Assistant says Hearth was removed there. Unpair this TV to go back to its own rules. Until then it keeps Home Assistant\'s last rules.</string>
+    <string name="ha_unpair_ask_text_gone">For a week Home Assistant has said Hearth isn\'t set up there. Unpair this TV to go back to its own rules. Until then it keeps Home Assistant\'s last rules.</string>
+    <string name="ha_unpair_ask_unpair">Unpair</string>
+    <string name="ha_unpair_ask_keep">Keep (ask again tomorrow)</string>
 
     <!-- The Home Assistant dashboard panel (HaPanelActivity) -->
     <string name="ha_panel_unreachable">Can\'t reach Home Assistant</string>

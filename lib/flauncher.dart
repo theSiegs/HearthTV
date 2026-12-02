@@ -287,6 +287,10 @@ class _FLauncherState extends State<FLauncher> {
 
   /// One of the Hearth integration's notice buttons was pressed: the Parent PIN pad for it, over the home.
   void _openNoticePress(Map<dynamic, dynamic> map) {
+    if (isUnpairAsk(map)) {
+      if (mounted) answerUnpairAsk(context, context.read<FLauncherChannel>());
+      return;
+    }
     final press = NoticePress.from(map);
     if (!mounted || press == null) return;
     answerNotice(context, context.read<FLauncherChannel>(), press);

@@ -11,6 +11,14 @@ void main() {
       expect(NoticePress.from({"item": "ha:1"}), isNull);
     });
 
+    test("Unpair on 'Stop using Home Assistant?' is told apart from a notice's button", () {
+      expect(isUnpairAsk({"unpairAsk": true}), isTrue);
+      expect(isUnpairAsk({"person": "", "item": "ha:1", "index": 0}), isFalse);
+      expect(isUnpairAsk(null), isFalse);
+      // It is no notice press: the Parent PIN pad for it never asks the integration
+      expect(NoticePress.from({"unpairAsk": true}), isNull);
+    });
+
     test("a wrong PIN asks the phones only when Home Assistant has no Parent PIN, unlocked, and not asked yet", () {
       final noPin = {"result": "wrong_pin", "retryAfter": 0, "noParentPin": true};
       expect(offerPhoneAfterWrongPin(noPin, asked: false), isTrue);

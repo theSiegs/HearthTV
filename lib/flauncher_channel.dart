@@ -911,6 +911,10 @@ class FLauncherChannel {
 
   Future<void> unpairHaIntegration() async => await _methodChannel.invokeMethod("unpairHaIntegration");
 
+  /// "Stop using Home Assistant?" (HaUnpairAsk.java) answered Unpair, after the Parent PIN: whether it unpaired (not
+  /// in a kids profile, nor once nothing is asked any more).
+  Future<bool> answerHaUnpairAsk() async => await _methodChannel.invokeMethod<bool>("answerHaUnpairAsk") ?? false;
+
   Future<String?> getLocalIpAddress() async => await _methodChannel.invokeMethod<String>("getLocalIpAddress");
 
   /// Device ABIs in preference order (Build.SUPPORTED_ABIS).

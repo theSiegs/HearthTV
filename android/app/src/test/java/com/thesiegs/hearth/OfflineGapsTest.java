@@ -21,7 +21,8 @@ import java.util.Map;
  * A TV paired with Home Assistant that hears nothing from it for a long while (the gaps in Hearth's
  * docs/contracts/hearth-tv.md, "Without Home Assistant"): a lock with no end doesn't hold for good, the household's
  * other TVs' time counts against the last word, a third day doesn't reuse the second day's minutes blindly, bedtime
- * comes every night, and a Home Assistant whose Hearth integration was removed is left.
+ * comes every night, and a Home Assistant whose Hearth integration was removed is told apart (an adult is then asked
+ * whether to unpair: HaUnpairAskTest).
  */
 public class OfflineGapsTest {
     private static final String GAME = "com.example.game";
@@ -326,17 +327,18 @@ public class OfflineGapsTest {
     // ---- The integration removed in Home Assistant ----
 
     @Test
-    public void homeAssistantSayingTheHouseholdWasRemovedIsHeardAtOnce() throws Exception {
+    public void homeAssistantSayingTheHouseholdWasRemovedIsHeard() throws Exception {
         assertTrue(HaIntegration.saysRemoved(410, "removed"));
         assertFalse(HaIntegration.saysRemoved(410, null));
         assertFalse(HaIntegration.saysRemoved(404, "removed"));
-        // The long-poll ends on it, so the status is posted and hears it
-        assertEquals(HaIntegration.WaitResult.CHANGED,
+        // The long-poll doesn't end at once on it (the TV stays paired until an adult answers, so every wait would):
+        // the two-minute status hears it and asks (HaUnpairAskTest)
+        assertEquals(HaIntegration.WaitResult.UNSUPPORTED,
                 HaIntegration.waitResult(410, new JSONObject().put("error", "removed")));
     }
 
     @Test
-    public void aWeekOfNoIntegrationUnpairs() {
+    public void aWeekOfNoIntegrationIsLongEnoughToAsk() {
         // Home Assistant's own 404, or the integration loaded with no household
         assertTrue(HaIntegration.saysNoIntegration(404, null));
         assertTrue(HaIntegration.saysNoIntegration(503, "not_set_up"));
@@ -348,8 +350,9 @@ public class OfflineGapsTest {
         long since = 1_000_000;
         long week = HaIntegration.UNPAIR_AFTER_GONE_MS;
         int often = HaIntegration.UNPAIR_AFTER_GONE_ANSWERS;
-        assertTrue("A removed integration never unpairs", HaIntegration.goneLongEnough(since, often, since + week));
-        // A restart's hour of 404s, or a broken setup mended within days: the pairing stays
+        assertTrue("A removed integration is never asked about", HaIntegration.goneLongEnough(since, often,
+                since + week));
+        // A restart's hour of 404s, or a broken setup mended within days: nothing is asked
         assertFalse(HaIntegration.goneLongEnough(since, often, since + HOUR));
         assertFalse(HaIntegration.goneLongEnough(since, often, since + week - 1));
         // A TV that was off all week has heard it twice, not for a week

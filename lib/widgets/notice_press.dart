@@ -17,8 +17,10 @@
 
 import 'package:flauncher/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../flauncher_channel.dart';
+import '../providers/profile_service.dart';
 import 'parent_pin_dialog.dart';
 
 /// One of the Hearth integration's notice buttons, pressed in the Bell or its pop-up (Household.openIntegrationPress).
@@ -55,6 +57,21 @@ class NoticePress {
         button: map?["button"] as String? ?? "",
         phone: map?["phone"] == true);
   }
+}
+
+/// Whether the Java side's map is Unpair pressed on "Stop using Home Assistant?" (HearthBellItems.answerUnpair).
+bool isUnpairAsk(Map<dynamic, dynamic>? map) => map?["unpairAsk"] == true;
+
+/// Unpair pressed on "Stop using Home Assistant?": never in a kids profile, and only after the Parent PIN (as for
+/// Hearth's other parent-only actions: an adult who has been at the remote isn't asked it again). Unpairing frees
+/// the TV from Home Assistant's rules, so the Java side refuses it in a kids profile too.
+Future<void> answerUnpairAsk(BuildContext context, FLauncherChannel channel) async {
+  if (context.read<ProfileService?>()?.isKidsProfile ?? false) return;
+  if (!await requireParentPin(context) || !context.mounted) return;
+  final bool unpaired = await channel.answerHaUnpairAsk();
+  if (!unpaired || !context.mounted) return;
+  final l = AppLocalizations.of(context)!;
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l.haPairUnpaired)));
 }
 
 /// What the TV says once the pad closes, for the integration's answer ([result]); null says nothing (Back).

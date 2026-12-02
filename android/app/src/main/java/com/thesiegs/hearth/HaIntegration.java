@@ -33,7 +33,7 @@ import java.util.List;
 final class HaIntegration {
     private static final String TAG = "HearthHaIntegration";
     private static final String DEVICE_ID_KEY = "ha_integration_device_id";
-    private static final String SECRET_SEALED_KEY = "ha_integration_secret_sealed";
+    static final String SECRET_SEALED_KEY = "ha_integration_secret_sealed";
     private static final String SECRET_ALIAS = "hearth_ha_device_v1";
     static final String HEADER_SECRET = "X-Hearth-Secret";
     static final String HEADER_NONCE = "X-Hearth-Nonce";
@@ -77,7 +77,9 @@ final class HaIntegration {
 
     /** Keeps the secret sealed (null forgets it: unpaired); false when the Keystore wouldn't seal it. */
     static boolean setSecret(Context context, String secret) {
-        SharedPreferences.Editor editor = HaConfig.prefs(context).edit();
+        // Paired anew or unpaired: a question whether to unpair (HaUnpairAsk) was about the pairing that ends
+        SharedPreferences.Editor editor = HaConfig.prefs(context).edit().remove(HaUnpairAsk.REASON_KEY)
+                .remove(HaUnpairAsk.NEXT_KEY);
         if (secret == null || secret.isEmpty()) {
             editor.remove(SECRET_SEALED_KEY).apply();
             return true;
@@ -266,7 +268,7 @@ final class HaIntegration {
     }
 
     /** Someone unpaired this TV here: the household's other TVs don't pair it again by themselves. */
-    private static final String LEFT_KEY = "ha_integration_left";
+    static final String LEFT_KEY = "ha_integration_left";
 
     static boolean leftOnPurpose(Context context) {
         return HaConfig.prefs(context).getBoolean(LEFT_KEY, false);
@@ -360,22 +362,108 @@ final class HaIntegration {
     }
 
     /**
-     * The household is gone from Home Assistant: the TV is unpaired and its own rules apply again. Not "left on
-     * purpose": nobody took this TV out, so a household set up again pairs it with the others (HouseholdHa).
+     * An adult answered Unpair to "Home Assistant's Hearth seems to be gone" (HaUnpairAsk): the TV is unpaired and its
+     * own rules apply again. Not "left on purpose": nobody took this TV out, so a household set up again pairs it with
+     * the others (HouseholdHa).
      */
-    private static void integrationRemoved(Context context, SharedPreferences prefs, String why) {
-        Log.w(TAG, "Home Assistant's Hearth integration " + why + ": unpaired");
-        prefs.edit().remove(GONE_SINCE_KEY).remove(GONE_COUNT_KEY).remove(REFUSED_SINCE_KEY).remove(REFUSED_LAST_KEY)
-                .apply();
-        setSecret(context, null);
+    private static void integrationRemoved(Context context, String why) {
+        Log.w(TAG, "Home Assistant's Hearth integration " + why + ": unpaired, as an adult answered");
         forgetHomeAssistantBlocks(context);
         Household.onHaChanged(context);
     }
 
     /**
+     * The pairing's part of unpairing for a removed integration: the secret, the counts and the question go. Not
+     * {@link #LEFT_KEY}: nobody took this TV out on purpose.
+     */
+    static void forgetRemovedPairing(SharedPreferences prefs) {
+        prefs.edit().remove(SECRET_SEALED_KEY).remove(GONE_SINCE_KEY).remove(GONE_COUNT_KEY).remove(REFUSED_SINCE_KEY)
+                .remove(REFUSED_LAST_KEY).remove(HaUnpairAsk.REASON_KEY).remove(HaUnpairAsk.NEXT_KEY).apply();
+    }
+
+    /** How an answer to the question whether to unpair was taken. */
+    enum UnpairAnswer { REFUSED, KEPT, UNPAIRED }
+
+    /**
+     * An answer to the question whether to unpair, by the profile on screen ({@code kids}: a kids profile, refused
+     * always) at Hearth's time {@code now}: Unpair ({@code unpair}; the Parent PIN was asked for it on the Flutter
+     * side) forgets the pairing; Keep asks again in a day. Refused too when nothing is pending.
+     */
+    static UnpairAnswer answerUnpairAsk(SharedPreferences prefs, boolean kids, boolean unpair, long now) {
+        if (!HaUnpairAsk.mayAnswer(kids, prefs)) return UnpairAnswer.REFUSED;
+        if (!unpair) {
+            HaUnpairAsk.keep(prefs, now);
+            return UnpairAnswer.KEPT;
+        }
+        forgetRemovedPairing(prefs);
+        return UnpairAnswer.UNPAIRED;
+    }
+
+    /**
+     * What a status answer says about Hearth being there (by Hearth's time {@code now}). A 410 "removed", or a week of
+     * answers that it has no Hearth integration, raises the question whether to unpair (HaUnpairAsk); neither unpairs
+     * by itself. A normal answer (2xx) drops the question at once. Any other answer that isn't "no integration" starts
+     * the week again, as before. Whether the question came or went.
+     */
+    static boolean heard(SharedPreferences prefs, int code, String error, long now) {
+        if (saysRemoved(code, error)) {
+            return HaUnpairAsk.raise(prefs, HaUnpairAsk.REMOVED, now);
+        }
+        if (saysNoIntegration(code, error)) {
+            // By Hearth's time: a clock set forward by hand doesn't make a week of it
+            long since = prefs.getLong(GONE_SINCE_KEY, 0);
+            boolean again = since <= 0 || since > now;
+            if (again) since = now;
+            int answers = again ? 1 : prefs.getInt(GONE_COUNT_KEY, 0) + 1;
+            prefs.edit().putLong(GONE_SINCE_KEY, since).putInt(GONE_COUNT_KEY, answers).apply();
+            return goneLongEnough(since, answers, now) && HaUnpairAsk.raise(prefs, HaUnpairAsk.GONE, now);
+        }
+        if (code > 0 && prefs.contains(GONE_SINCE_KEY)) {
+            // Any other answer (the integration's own, or a refusal): it is there
+            prefs.edit().remove(GONE_SINCE_KEY).remove(GONE_COUNT_KEY).apply();
+        }
+        return code >= 200 && code < 300 && HaUnpairAsk.clear(prefs);
+    }
+
+    /** When the question whether to unpair shows from (by Hearth's time), or -1 when none is pending. */
+    static long unpairAskDueAt(Context context) {
+        return HaUnpairAsk.dueAt(HaConfig.prefs(context), TvClock.now(context));
+    }
+
+    /** Whether the question shows in the profile on screen's Bell now (never a kids profile's). */
+    static boolean unpairAskShows(Context context) {
+        return HaUnpairAsk.shows(ProfileUsers.isKids(context), HaConfig.prefs(context), TvClock.now(context));
+    }
+
+    /** Why it asks (HaUnpairAsk.REMOVED or GONE), or null. */
+    static String unpairAskReason(Context context) {
+        return HaUnpairAsk.pending(HaConfig.prefs(context));
+    }
+
+    /**
+     * An adult answered the question: Unpair ({@code unpair}; the Parent PIN was asked for it) or Keep (asked again in
+     * a day). Refused in a kids profile, and when nothing is pending. Whether it was answered.
+     */
+    static boolean answerUnpairAsk(Context context, boolean unpair) {
+        SharedPreferences prefs = HaConfig.prefs(context);
+        String why = HaUnpairAsk.REMOVED.equals(HaUnpairAsk.pending(prefs)) ? "was removed"
+                : "has been gone for a week";
+        UnpairAnswer answer = answerUnpairAsk(prefs, ProfileUsers.isKids(context), unpair, TvClock.now(context));
+        if (answer == UnpairAnswer.REFUSED) return false;
+        if (answer == UnpairAnswer.UNPAIRED) {
+            integrationRemoved(context, why);
+            HaBridgeService.sync(context);
+        } else {
+            Log.i(TAG, "Home Assistant's Hearth seems gone; an adult kept the pairing (asked again in a day)");
+        }
+        HearthBellItems.unpairAskChanged(context, true);
+        return true;
+    }
+
+    /**
      * Posts the status (blocking); 401s for 10 minutes mean Home Assistant removed this TV, and the TV is unpaired.
-     * So is it when Home Assistant says the household was removed (410), or has answered for a week that it has no
-     * Hearth integration.
+     * When Home Assistant says the household was removed (410), or has answered for a week that it has no Hearth
+     * integration, an adult is asked whether to unpair (HaUnpairAsk); the TV doesn't by itself.
      */
     static Answer postStatus(Context context, String body) {
         String url = statusUrl(context);
@@ -403,24 +491,14 @@ final class HaIntegration {
         } else if (answer.code > 0 && prefs.contains(REFUSED_SINCE_KEY)) {
             prefs.edit().remove(REFUSED_SINCE_KEY).remove(REFUSED_LAST_KEY).apply();
         }
-        if (saysRemoved(answer.code, answer.error())) {
-            integrationRemoved(context, prefs, "was removed");
-        } else if (saysNoIntegration(answer.code, answer.error())) {
-            // By Hearth's time: a clock set forward by hand doesn't make a week of it
-            long now = TvClock.now(context);
-            long since = prefs.getLong(GONE_SINCE_KEY, 0);
-            boolean again = since <= 0 || since > now;
-            if (again) since = now;
-            int answers = again ? 1 : prefs.getInt(GONE_COUNT_KEY, 0) + 1;
-            if (goneLongEnough(since, answers, now)) {
-                integrationRemoved(context, prefs, "has been gone for a week");
-            } else {
-                prefs.edit().putLong(GONE_SINCE_KEY, since).putInt(GONE_COUNT_KEY, answers).apply();
-            }
-        } else if (answer.code > 0 && prefs.contains(GONE_SINCE_KEY)) {
-            // Any other answer (the integration's own, or a refusal): it is there
-            prefs.edit().remove(GONE_SINCE_KEY).remove(GONE_COUNT_KEY).apply();
+        boolean changed = heard(prefs, answer.code, answer.error(), TvClock.now(context));
+        if (changed) {
+            Log.w(TAG, HaUnpairAsk.pending(prefs) != null
+                    ? "Home Assistant's Hearth seems gone: asking an adult whether to unpair"
+                    : "Home Assistant's Hearth answers again: the question whether to unpair is dropped");
         }
+        // Also when a Keep's day is over: the question comes back (once) for an adult
+        if (changed || HaUnpairAsk.pending(prefs) != null) HearthBellItems.unpairAskChanged(context, changed);
         return answer;
     }
 
@@ -454,8 +532,9 @@ final class HaIntegration {
         if (code == 200 && body != null) {
             return body.optBoolean("changed", false) ? WaitResult.CHANGED : WaitResult.NOT_CHANGED;
         }
-        // The household was removed there: the status is posted at once and hears it (postStatus)
-        if (code == 410) return WaitResult.CHANGED;
+        // The household was removed there: the two-minute status hears it (postStatus) and asks an adult. Not CHANGED:
+        // the TV stays paired until an adult answers, and every wait would end at once
+        if (code == 410) return WaitResult.UNSUPPORTED;
         return code == 404 ? WaitResult.UNSUPPORTED : WaitResult.FAILED;
     }
 
