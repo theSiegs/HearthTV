@@ -1,0 +1,1 @@
+Paused videos stop counting after 2 minutes; days without Home Assistant share minutes and keep bedtime; the TV asks an adult before it unpairs; now playing in kids profiles.
