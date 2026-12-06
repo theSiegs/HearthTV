@@ -82,6 +82,7 @@ List<String> allowLines(AppLocalizations l10n, HaLockState state, String Functio
 }
 
 String? _allowedName(HaAllowEnd end, HaLockState state, String? Function(String package)? appName) {
+  if (end.name != null) return end.name;
   if (end.app != null) return appName?.call(end.app!);
   final group = end.group;
   if (group == null || group == "all") return null;

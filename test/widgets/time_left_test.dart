@@ -71,6 +71,8 @@ void main() {
         HaAllowEnd("ends when you get home", app: "com.example.chat"),
         HaAllowEnd("ends when you get home", group: "games"),
         HaAllowEnd("ends when you get home", app: "com.example.unknown"),
+        // Home Assistant's own name wins over the TV's app list
+        HaAllowEnd("ends when you leave school", app: "com.example.unknown", name: "Sketchbook"),
       ],
       schoolTimeOff: true,
     );
@@ -85,6 +87,7 @@ void main() {
       "Chat allowed · ends when you get home",
       "Games allowed · ends when you get home",
       "Allowed · ends when you get home",
+      "Sketchbook allowed · ends when you leave school",
       "No School time today",
     ]);
   });

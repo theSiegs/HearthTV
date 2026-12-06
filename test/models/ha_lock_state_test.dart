@@ -117,7 +117,7 @@ void main() {
         {"group": "games", "name": "Games", "until": null},
       ],
       "allowEnds": [
-        {"app": "com.example.chat", "text": "ends when you get home"}
+        {"app": "com.example.chat", "name": "Chat", "text": "ends when you get home"}
       ],
       "schoolTimeOff": true,
     });
@@ -135,6 +135,7 @@ void main() {
     expect(time.hasExtra, isTrue);
     expect(state.allowedUntil.single.name, "Video");
     expect(state.allowEnds.single.app, "com.example.chat");
+    expect(state.allowEnds.single.name, "Chat");
     expect(state.schoolTimeOff, isTrue);
   });
 

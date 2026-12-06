@@ -204,7 +204,7 @@ final class HaLocks {
         return out;
     }
 
-    /** The kid's allows that end on a place, [{app, group, until, text: "ends when you get home"}], while they last. */
+    /** The kid's allows that end on a place, [{app, group, name, until, text: "ends when you get home"}], while they last. */
     static List<Map<String, Object>> allowEnds(JSONObject entry, long now) {
         List<Map<String, Object>> out = new ArrayList<>();
         JSONArray ends = entry != null ? entry.optJSONArray(HaAllowance.ALLOW_ENDS_KEY) : null;
@@ -216,6 +216,8 @@ final class HaLocks {
             Map<String, Object> map = new HashMap<>();
             map.put("app", text(end, "app"));
             map.put("group", text(end, "group"));
+            // What's allowed in Home Assistant's words (a newer one's); the TV's own app list otherwise
+            map.put("name", text(end, "name"));
             map.put("until", until);
             map.put("text", text(end, "text"));
             out.add(map);

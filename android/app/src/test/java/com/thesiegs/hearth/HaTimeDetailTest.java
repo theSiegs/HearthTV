@@ -110,7 +110,7 @@ public class HaTimeDetailTest {
                 + "{\"group\": \"video\", \"name\": \"Video\", \"until\": \"2026-11-17T17:00:00-08:00\", \"minutes_after\": 0},"
                 + "{\"group\": \"games\", \"name\": \"Games\", \"until\": \"2026-11-17T15:00:00-08:00\", \"minutes_after\": 0},"
                 + "{\"group\": \"messaging\", \"name\": \"Messaging\", \"minutes\": 10, \"minutes_after\": 0}],"
-                + " \"allow_ends\": [{\"id\": \"a1\", \"app\": \"com.example.chat\", \"group\": null,"
+                + " \"allow_ends\": [{\"id\": \"a1\", \"app\": \"com.example.chat\", \"group\": null, \"name\": \"Chat\","
                 + "   \"until\": \"2026-11-17T21:00:00-08:00\", \"text\": \"ends when you get home\"}],"
                 + " \"school_time_off\": [{\"day\": \"" + yesterday + "\"}, {\"day\": \"" + today + "\", \"reason\": \"Snow day\"}]}");
         Map<String, Object> card = HaLocks.forFlutter(entry, true, true, now);
@@ -121,6 +121,7 @@ public class HaTimeDetailTest {
         @SuppressWarnings("unchecked") List<Map<String, Object>> ends = (List<Map<String, Object>>) card.get("allowEnds");
         assertEquals("ends when you get home", ends.get(0).get("text"));
         assertEquals("com.example.chat", ends.get(0).get("app"));
+        assertEquals("Chat", ends.get(0).get("name"));
         assertEquals(true, card.get("schoolTimeOff"));
         entry.remove(HaAllowance.SCHOOL_OFF_KEY);
         assertEquals(false, HaLocks.forFlutter(entry, true, true, now).get("schoolTimeOff"));

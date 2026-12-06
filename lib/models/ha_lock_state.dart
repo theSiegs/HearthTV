@@ -240,10 +240,13 @@ class HaAllowedUntil {
 class HaAllowEnd {
   final String? app;
   final String? group;
+
+  /// What's allowed, in Home Assistant's words (a newer one's): "YouTube"; null for daily time or an older one.
+  final String? name;
   final DateTime? until;
   final String text;
 
-  const HaAllowEnd(this.text, {this.app, this.group, this.until});
+  const HaAllowEnd(this.text, {this.app, this.group, this.name, this.until});
 }
 
 /// What the Hearth integration last said about the active profile: a family pause, the lock on now, the next bedtime
@@ -345,7 +348,8 @@ class HaLockState {
         if (allowEnds is List)
           for (final a in allowEnds)
             if (a is Map && _text(a["text"]) != null)
-              HaAllowEnd(_text(a["text"])!, app: _text(a["app"]), group: _text(a["group"]), until: _time(a["until"])),
+              HaAllowEnd(_text(a["text"])!,
+                  app: _text(a["app"]), group: _text(a["group"]), name: _text(a["name"]), until: _time(a["until"])),
       ],
       schoolTimeOff: map["schoolTimeOff"] == true,
       timeUp: [
