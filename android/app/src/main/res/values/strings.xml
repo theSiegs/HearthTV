@@ -92,6 +92,9 @@
     <!-- A quiet heads-up before bedtime or school time (Home Assistant's next_lock) -->
     <string name="heads_up_bedtime">Bedtime in %1$d min</string>
     <string name="heads_up_school_time">School time in %1$d min</string>
+    <!-- A quiet heads-up when about 10 minutes of today's time (or of the category in front) are left -->
+    <string name="heads_up_time_left">%1$d min left today</string>
+    <string name="heads_up_group_left">%2$s: %1$d min left</string>
     <!-- Over Google TV’s kids home while it checks bedtime (KidsHomeCover) -->
     <string name="switch_cover">Hi, %1$s</string>
     <string name="switch_cover_unnamed">Hi</string>

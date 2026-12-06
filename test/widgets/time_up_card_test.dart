@@ -204,4 +204,74 @@ void main() {
     expect(find.text("Until 7:00 AM"), findsOneWidget);
     expect(find.text("Ask for bonus time"), findsNothing);
   });
+
+  testWidgets("an app's own daily limit says so, not a pause, and opens again tomorrow", (tester) async {
+    state = {
+      "paired": true,
+      "kids": true,
+      "timeUp": [
+        {
+          "id": "app_limit:chat",
+          "name": "Chat (daily limit reached)",
+          "paused": {"name": "Chat", "reason": "Daily limit reached", "until": ms(DateTime(2026, 10, 27))},
+        }
+      ],
+    };
+    await pump(tester, heldGroup: "Chat (daily limit reached)");
+    expect(find.text("Chat: daily limit reached"), findsOneWidget);
+    expect(find.text("It opens again tomorrow"), findsOneWidget);
+    expect(find.textContaining("paused"), findsNothing);
+    expect(find.text("Ask for bonus time"), findsNothing);
+  });
+
+  testWidgets("an app limit Home Assistant marks askable offers the ask", (tester) async {
+    state = {
+      "paired": true,
+      "kids": true,
+      "timeUp": [
+        {
+          "id": "app_limit:chat",
+          "name": "Chat (daily limit reached)",
+          "paused": {"name": "Chat", "reason": "Daily limit reached", "askable": true},
+        }
+      ],
+    };
+    await pump(tester, heldGroup: "Chat (daily limit reached)");
+    expect(find.text("Chat: daily limit reached"), findsOneWidget);
+    expect(find.text("Ask for bonus time"), findsOneWidget);
+  });
+
+  testWidgets("a blocked app says it's blocked, with no asking", (tester) async {
+    state = {
+      "paired": true,
+      "kids": true,
+      "timeUp": [
+        {
+          "id": "block:com.example.chat",
+          "name": "Chat (blocked)",
+          "paused": {"name": "Chat", "reason": "Blocked", "until": null},
+        }
+      ],
+    };
+    await pump(tester, heldGroup: "Chat (blocked)");
+    expect(find.text("Chat is blocked"), findsOneWidget);
+    expect(find.text("An adult blocked this app"), findsOneWidget);
+    expect(find.textContaining("paused"), findsNothing);
+    expect(find.text("Ask for bonus time"), findsNothing);
+  });
+
+  testWidgets("a lock says what else holds the kid and what an adult allowed past it", (tester) async {
+    state["lock"] = {"kind": "bedtime", "kinds": ["bedtime", "pause"], "until": ms(DateTime(2026, 10, 27, 7))};
+    state["allowEnds"] = [
+      {"app": null, "group": "messaging", "text": "ends when you get home"}
+    ];
+    state["allowedUntil"] = [
+      {"group": "video", "name": "Video", "until": ms(DateTime(2026, 10, 26, 19))}
+    ];
+    await pump(tester);
+    expect(find.text("It's bedtime"), findsOneWidget);
+    expect(find.text("Also: screens paused"), findsOneWidget);
+    expect(find.text("Video allowed until 7:00 PM"), findsOneWidget);
+    expect(find.text("Allowed · ends when you get home"), findsOneWidget);
+  });
 }

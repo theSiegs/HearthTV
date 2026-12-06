@@ -48,6 +48,15 @@ final class HaAllowance {
      */
     static final String GROUPS_KEY = "groups";
     private static final String[] LOCK_FIELDS = {"pause", "lock", "next_lock", "request"};
+    /**
+     * Today's time as Home Assistant shows it a kid (the document's "time": today_left, text, bonus, categories,
+     * category_bonuses, unlimited, origins), kept as it came for the time left on the home and its detail (HaLocks).
+     */
+    static final String TIME_KEY = "time";
+    /** The kid's allows that end on a place ("ends when you get home"), as the document's "allow_ends" (HaLocks). */
+    static final String ALLOW_ENDS_KEY = "allow_ends";
+    /** School time an adult took off, as a newer Home Assistant's "school_time_off" [{day, ...}] (HaLocks). */
+    static final String SCHOOL_OFF_KEY = "school_time_off";
 
     /** The integration's group of every app: its time up holds every app (but these). */
     static final String ALL_GROUP = "all";
@@ -291,6 +300,12 @@ final class HaAllowance {
                 // (carriedOver), else today's base minutes from an older Home Assistant's time
                 JSONArray lifts = person != null ? person.optJSONArray(LIFTS_KEY) : null;
                 if (lifts != null && lifts.length() > 0) entry.put(LIFTS_KEY, lifts);
+                // What the kid is shown of today's time and its exceptions (HaLocks.forFlutter, the time-left heads-up)
+                if (time != null) entry.put(TIME_KEY, time);
+                for (String list : new String[]{ALLOW_ENDS_KEY, SCHOOL_OFF_KEY}) {
+                    JSONArray value = person != null ? person.optJSONArray(list) : null;
+                    if (value != null && value.length() > 0) entry.put(list, value);
+                }
                 JSONObject tomorrow = person != null ? person.optJSONObject(TOMORROW_KEY) : null;
                 if (tomorrow != null) entry.put(TOMORROW_KEY, tomorrow);
                 // Kept beside tomorrow too: a later day like today takes today's (laterDay)

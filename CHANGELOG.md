@@ -3,6 +3,15 @@
 > **Draft.** Hearth is in early development and this document is a draft: features, settings and
 > setup steps may change or be incomplete.
 
+## Unreleased
+
+### TV
+
+- **A kid sees their time left.** In a kids profile on a TV paired with Home Assistant, the home's top bar shows today's time left in Home Assistant's own words ("1 h 10 min left today", "20 min bonus left", "Unlimited until 6 PM"), with a small plus when there's extra time today. OK on it opens the detail: bonus time left, each category's time and a limit an adult raised ("Games: extra time until 5:00 PM"), a category's own bonus, what's allowed ("Video allowed until 7:00 PM", "Chat allowed · ends when you get home"), "No School time today", and where today's extra time came from ("Bonus +60 · added by Alex in Hearth · 3:21 PM"). It shows only while Home Assistant's word is fresh; from an older Home Assistant its minutes are said the same way, or nothing shows.
+- **A heads-up before time runs out.** At 10 and at 5 minutes left of today's time, or of the category of the app in front when that ends first, a quiet note shows over whatever is on ("10 min left today", "Games: 5 min left"), like the bedtime heads-up: kids profiles only, once per mark a day.
+- **App limits and blocks say what they are.** An app whose own daily limit is used up said "WhatsApp is paused: Daily limit reached"; it now says "WhatsApp: daily limit reached · It opens again tomorrow", and a blocked app "WhatsApp is blocked · An adult blocked this app". When Home Assistant marks a limit askable, the card offers Ask for bonus time.
+- **The time's up card says more.** Under a bedtime or School time it says what else holds the kid ("Also: screens paused") and what an adult allowed past it ("Chat allowed · ends when you get home").
+
 ## 2026.12.03
 
 ### TV

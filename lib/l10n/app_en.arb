@@ -4798,6 +4798,194 @@
     "@askUnreachable": {
         "description": "Time's up card: the request couldn't be sent"
     },
+    "timeLeftToday": "{left} left today",
+    "@timeLeftToday": {
+        "description": "Home screen top bar and time detail (a kids profile, Home Assistant's Hearth integration): today's time left when Home Assistant gave no line of its own; {left} is a length (timeUpMinutes, timeUpHours or timeUpHoursMinutes)",
+        "placeholders": {
+            "left": {
+                "type": "String"
+            }
+        }
+    },
+    "timeLeftNone": "No time left today",
+    "@timeLeftNone": {
+        "description": "Home screen top bar and time detail: today's time is used up"
+    },
+    "timeLeftBonusOnly": "{left} bonus left",
+    "@timeLeftBonusOnly": {
+        "description": "Home screen top bar and time detail: only bonus time is left today; {left} is a length",
+        "placeholders": {
+            "left": {
+                "type": "String"
+            }
+        }
+    },
+    "timeLeftUnlimited": "Unlimited today",
+    "@timeLeftUnlimited": {
+        "description": "Home screen top bar and time detail: an adult made today's time unlimited (no end given)"
+    },
+    "timeLeftUnlimitedUntil": "Unlimited until {time}",
+    "@timeLeftUnlimitedUntil": {
+        "description": "Home screen top bar and time detail: an adult made time unlimited until then; {time} is a time of day, such as 6:00 PM",
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "timeLeftTitle": "Your time today",
+    "@timeLeftTitle": {
+        "description": "Time detail dialog title (opened from the time left on the home screen's top bar)"
+    },
+    "timeLeftBonus": "Bonus time: {left} left of {total}",
+    "@timeLeftBonus": {
+        "description": "Time detail: bonus time an adult gave today; {left} and {total} are lengths",
+        "placeholders": {
+            "left": {
+                "type": "String"
+            },
+            "total": {
+                "type": "String"
+            }
+        }
+    },
+    "timeLeftCategory": "{group}: {left} left",
+    "@timeLeftCategory": {
+        "description": "Time detail: a category's time left when Home Assistant gave no line; {group} is its name, such as Games; {left} a length",
+        "placeholders": {
+            "group": {
+                "type": "String"
+            },
+            "left": {
+                "type": "String"
+            }
+        }
+    },
+    "timeLeftCategoryRaisedUntil": "{group}: extra time until {time}",
+    "@timeLeftCategoryRaisedUntil": {
+        "description": "Time detail: an adult raised a category's limit until a time; {group} is its name, {time} a time of day",
+        "placeholders": {
+            "group": {
+                "type": "String"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "timeLeftCategoryRaised": "{group}: extra time today",
+    "@timeLeftCategoryRaised": {
+        "description": "Time detail: an adult raised a category's limit for today; {group} is its name",
+        "placeholders": {
+            "group": {
+                "type": "String"
+            }
+        }
+    },
+    "timeLeftCategoryBonus": "{group}: {left} bonus left",
+    "@timeLeftCategoryBonus": {
+        "description": "Time detail: a category's own bonus time left when Home Assistant gave no line; {group} is its name, {left} a length",
+        "placeholders": {
+            "group": {
+                "type": "String"
+            },
+            "left": {
+                "type": "String"
+            }
+        }
+    },
+    "timeLeftAllowedUntil": "{group} allowed until {time}",
+    "@timeLeftAllowedUntil": {
+        "description": "Time detail and time's up card: an adult allowed a category (or app) until a time; {group} is its name, {time} a time of day",
+        "placeholders": {
+            "group": {
+                "type": "String"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "timeLeftAllowEnds": "{what} allowed · {ends}",
+    "@timeLeftAllowEnds": {
+        "description": "Time detail and time's up card: an adult allowed an app or category until the kid gets somewhere; {what} is its name, {ends} Home Assistant's words, such as ends when you get home",
+        "placeholders": {
+            "what": {
+                "type": "String"
+            },
+            "ends": {
+                "type": "String"
+            }
+        }
+    },
+    "timeLeftAllowEndsUnnamed": "Allowed · {ends}",
+    "@timeLeftAllowEndsUnnamed": {
+        "description": "As timeLeftAllowEnds when the app's name isn't known; {ends} is Home Assistant's words, such as ends when you get home",
+        "placeholders": {
+            "ends": {
+                "type": "String"
+            }
+        }
+    },
+    "timeLeftSchoolOff": "No School time today",
+    "@timeLeftSchoolOff": {
+        "description": "Time detail: an adult took today's School time off"
+    },
+    "timeLeftWhereFrom": "Where extra time came from",
+    "@timeLeftWhereFrom": {
+        "description": "Time detail: heading above where today's bonus time and other extra time came from"
+    },
+    "timeUpAppLimit": "{app}: daily limit reached",
+    "@timeUpAppLimit": {
+        "description": "Time's up card: an app's own daily limit (set in Hearth) is used up for today; {app} is the app's name",
+        "placeholders": {
+            "app": {
+                "type": "String"
+            }
+        }
+    },
+    "timeUpAppLimitBack": "It opens again tomorrow",
+    "@timeUpAppLimitBack": {
+        "description": "Time's up card: under timeUpAppLimit"
+    },
+    "timeUpAppBlocked": "{app} is blocked",
+    "@timeUpAppBlocked": {
+        "description": "Time's up card: an adult blocked this app; {app} is the app's name",
+        "placeholders": {
+            "app": {
+                "type": "String"
+            }
+        }
+    },
+    "timeUpAppBlockedHint": "An adult blocked this app",
+    "@timeUpAppBlockedHint": {
+        "description": "Time's up card: under timeUpAppBlocked"
+    },
+    "timeUpAlso": "Also: {what}",
+    "@timeUpAlso": {
+        "description": "Time's up card: other things holding the kid besides the first one; {what} is a list such as screens paused, School time",
+        "placeholders": {
+            "what": {
+                "type": "String"
+            }
+        }
+    },
+    "timeUpAlsoBedtime": "bedtime",
+    "@timeUpAlsoBedtime": {
+        "description": "Time's up card: in timeUpAlso's list, the bedtime lock"
+    },
+    "timeUpAlsoSchoolTime": "School time",
+    "@timeUpAlsoSchoolTime": {
+        "description": "Time's up card: in timeUpAlso's list, the School time lock"
+    },
+    "timeUpAlsoPause": "screens paused",
+    "@timeUpAlsoPause": {
+        "description": "Time's up card: in timeUpAlso's list, a family pause"
+    },
+    "timeUpAlsoOther": "another lock",
+    "@timeUpAlsoOther": {
+        "description": "Time's up card: in timeUpAlso's list, any other lock"
+    },
     "askFailed": "Couldn't ask just now. Try again in a moment.",
     "@askFailed": {
         "description": "Time's up card: Home Assistant refused the request for another reason"

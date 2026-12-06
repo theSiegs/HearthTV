@@ -215,6 +215,8 @@ final class HaStatusReporter {
         if (!packageName.equals(mForegroundPackage)) {
             mForegroundPackage = packageName;
             scheduleSend();
+            // Its category may have fewer minutes left than today's time: "Games: 10 min left"
+            mHandler.post(() -> BedtimeHeadsUp.onForegroundChanged(mContext));
         }
     }
 

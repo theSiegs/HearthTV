@@ -86,7 +86,8 @@ class HaRequest {
 
 /// A group whose time is up today: its id (for asking for more of it; null from an older Hearth) and name. Or an app
 /// or group an adult paused (hearth.pause with an app or group): [paused], with its plain name, reason and end; more
-/// time doesn't end it, so there's no asking for it.
+/// time doesn't end it, so there's no asking for it. Hearth's own app limits and blocks come the same way ([isAppLimit],
+/// [isBlock]); one Home Assistant marks [askable] may be asked past.
 class HaTimeUpGroup {
   final String? id;
   final String name;
@@ -94,8 +95,155 @@ class HaTimeUpGroup {
   final String? pausedName;
   final String? pauseReason;
   final DateTime? pauseUntil;
+  final bool askable;
 
-  const HaTimeUpGroup(this.id, this.name, {this.paused = false, this.pausedName, this.pauseReason, this.pauseUntil});
+  const HaTimeUpGroup(this.id, this.name,
+      {this.paused = false, this.pausedName, this.pauseReason, this.pauseUntil, this.askable = false});
+
+  /// An app's own daily limit, used up today (app_limits.py: `app_limit:<app>`).
+  bool get isAppLimit => id?.startsWith("app_limit:") ?? false;
+
+  /// An app an adult blocked (hearth.block_app: `block:<package>`).
+  bool get isBlock => id?.startsWith("block:") ?? false;
+}
+
+/// A category's time today as Home Assistant shows it (time_view's categories): its line ("Games: 25 min left"), and a
+/// limit an adult raised today, until when.
+class HaCategoryTime {
+  final String? id;
+  final String name;
+  final int? left;
+  final String? text;
+  final bool raised;
+  final DateTime? raisedUntil;
+  final bool closed;
+  final int bonus;
+  final int bonusLeft;
+
+  const HaCategoryTime(this.name,
+      {this.id, this.left, this.text, this.raised = false, this.raisedUntil, this.closed = false, this.bonus = 0,
+      this.bonusLeft = 0});
+}
+
+/// A category's own bonus today ("Messaging: 10 min bonus left").
+class HaCategoryBonus {
+  final String? id;
+  final String name;
+  final int bonus;
+  final int bonusLeft;
+  final String? text;
+
+  const HaCategoryBonus(this.name, {this.id, this.bonus = 0, this.bonusLeft = 0, this.text});
+}
+
+/// Where some of today's extra time came from ("Bonus +60 · added by Alex in Hearth · 3:21 PM").
+class HaOrigin {
+  final String? kind;
+  final String text;
+  final DateTime? at;
+
+  const HaOrigin(this.text, {this.kind, this.at});
+}
+
+/// Today's time as Home Assistant shows the kid (docs/contracts/time-model.md): its own line ([text]: "1 h 10 min
+/// left today", "30 min bonus left", "Unlimited until 6 PM"), the minutes behind it, bonus time, Unlimited, the
+/// categories and their bonuses, and where extra time came from. Fields an older Home Assistant doesn't send are null
+/// or empty.
+class HaTimeView {
+  final String? text;
+  final int? todayLeft;
+  final int? todayMinutes;
+  final int bonus;
+  final int bonusLeft;
+  final bool unlimited;
+  final String? unlimitedText;
+  final DateTime? unlimitedUntil;
+  final List<HaCategoryTime> categories;
+  final List<HaCategoryBonus> categoryBonuses;
+  final List<HaOrigin> origins;
+
+  const HaTimeView({
+    this.text,
+    this.todayLeft,
+    this.todayMinutes,
+    this.bonus = 0,
+    this.bonusLeft = 0,
+    this.unlimited = false,
+    this.unlimitedText,
+    this.unlimitedUntil,
+    this.categories = const [],
+    this.categoryBonuses = const [],
+    this.origins = const [],
+  });
+
+  factory HaTimeView.fromMap(Map<dynamic, dynamic> map) {
+    final unlimited = map["unlimited"];
+    final categories = map["categories"];
+    final bonuses = map["categoryBonuses"];
+    final origins = map["origins"];
+    return HaTimeView(
+      text: _text(map["text"]),
+      todayLeft: _int(map["todayLeft"]),
+      todayMinutes: _int(map["todayMinutes"]),
+      bonus: _int(map["bonus"]) ?? 0,
+      bonusLeft: _int(map["bonusLeft"]) ?? 0,
+      unlimited: unlimited is Map,
+      unlimitedText: unlimited is Map ? _text(unlimited["text"]) : null,
+      unlimitedUntil: unlimited is Map ? _time(unlimited["until"]) : null,
+      categories: [
+        if (categories is List)
+          for (final c in categories)
+            if (c is Map && _text(c["name"]) != null)
+              HaCategoryTime(
+                _text(c["name"])!,
+                id: _text(c["id"]),
+                left: _int(c["left"]),
+                text: _text(c["text"]),
+                raised: c["raised"] == true,
+                raisedUntil: _time(c["until"]),
+                closed: c["closed"] == true,
+                bonus: _int(c["bonus"]) ?? 0,
+                bonusLeft: _int(c["bonusLeft"]) ?? 0,
+              ),
+      ],
+      categoryBonuses: [
+        if (bonuses is List)
+          for (final b in bonuses)
+            if (b is Map && _text(b["name"]) != null)
+              HaCategoryBonus(_text(b["name"])!,
+                  id: _text(b["id"]), bonus: _int(b["bonus"]) ?? 0, bonusLeft: _int(b["bonusLeft"]) ?? 0,
+                  text: _text(b["text"])),
+      ],
+      origins: [
+        if (origins is List)
+          for (final o in origins)
+            if (o is Map && _text(o["text"]) != null) HaOrigin(_text(o["text"])!, kind: _text(o["kind"]), at: _time(o["at"])),
+      ],
+    );
+  }
+
+  /// Whether there's anything to say beyond today's minutes: bonus time, Unlimited, a raised limit, a category bonus.
+  bool get hasExtra =>
+      bonusLeft > 0 || unlimited || categories.any((c) => c.raised) || categoryBonuses.isNotEmpty || origins.isNotEmpty;
+}
+
+/// A group an allow (or Unlimited) lifts until [until] ("Games allowed until 5 PM"); [group] "all" is today's time.
+class HaAllowedUntil {
+  final String? group;
+  final String? name;
+  final DateTime until;
+
+  const HaAllowedUntil(this.until, {this.group, this.name});
+}
+
+/// An allow that ends on a place: its app or group and Home Assistant's words ("ends when you get home").
+class HaAllowEnd {
+  final String? app;
+  final String? group;
+  final DateTime? until;
+  final String text;
+
+  const HaAllowEnd(this.text, {this.app, this.group, this.until});
 }
 
 /// What the Hearth integration last said about the active profile: a family pause, the lock on now, the next bedtime
@@ -113,6 +261,9 @@ class HaLockState {
   final String? pauseReason;
   final DateTime? pauseUntil;
   final HaLockKind? lockKind;
+
+  /// Everything that holds the kid now, [lockKind] first (bedtime and a pause, say); empty from an older Hearth.
+  final List<HaLockKind> lockKinds;
   final DateTime? lockUntil;
   final HaLockKind? nextLockKind;
   final DateTime? nextLockAt;
@@ -122,6 +273,18 @@ class HaLockState {
   /// Minutes left of today's time (All screen time's) as the integration last said; null when not known.
   final int? dayLeft;
 
+  /// Today's time as Home Assistant shows the kid; null without it (or while its word is old).
+  final HaTimeView? time;
+
+  /// Groups an allow or Unlimited lifts until a time.
+  final List<HaAllowedUntil> allowedUntil;
+
+  /// Allows that end on a place.
+  final List<HaAllowEnd> allowEnds;
+
+  /// An adult took today's School time off.
+  final bool schoolTimeOff;
+
   const HaLockState({
     this.paired = false,
     this.kids = false,
@@ -129,12 +292,17 @@ class HaLockState {
     this.pauseReason,
     this.pauseUntil,
     this.lockKind,
+    this.lockKinds = const [],
     this.lockUntil,
     this.nextLockKind,
     this.nextLockAt,
     this.request,
     this.timeUp = const [],
     this.dayLeft,
+    this.time,
+    this.allowedUntil = const [],
+    this.allowEnds = const [],
+    this.schoolTimeOff = false,
   });
 
   static const none = HaLockState();
@@ -147,6 +315,9 @@ class HaLockState {
     final next = map["nextLock"];
     final request = map["request"];
     final timeUp = map["timeUp"];
+    final time = map["time"];
+    final allowedUntil = map["allowedUntil"];
+    final allowEnds = map["allowEnds"];
     return HaLockState(
       paired: map["paired"] == true,
       kids: map["kids"] == true,
@@ -154,11 +325,29 @@ class HaLockState {
       pauseReason: pause is Map ? _text(pause["reason"]) : null,
       pauseUntil: pause is Map ? _time(pause["until"]) : null,
       lockKind: lock is Map ? _kindOf(lock["kind"]) : null,
+      lockKinds: [
+        if (lock is Map && lock["kinds"] is List)
+          for (final kind in lock["kinds"] as List) _kindOf(kind),
+      ],
       lockUntil: lock is Map ? _time(lock["until"]) : null,
       nextLockKind: next is Map ? _kindOf(next["kind"]) : null,
       nextLockAt: next is Map ? _time(next["at"]) : null,
       request: request is Map ? HaRequest.fromMap(request) : null,
       dayLeft: _int(map["dayLeft"]),
+      time: time is Map ? HaTimeView.fromMap(time) : null,
+      allowedUntil: [
+        if (allowedUntil is List)
+          for (final a in allowedUntil)
+            if (a is Map && _time(a["until"]) != null)
+              HaAllowedUntil(_time(a["until"])!, group: _text(a["group"]), name: _text(a["name"])),
+      ],
+      allowEnds: [
+        if (allowEnds is List)
+          for (final a in allowEnds)
+            if (a is Map && _text(a["text"]) != null)
+              HaAllowEnd(_text(a["text"])!, app: _text(a["app"]), group: _text(a["group"]), until: _time(a["until"])),
+      ],
+      schoolTimeOff: map["schoolTimeOff"] == true,
       timeUp: [
         if (timeUp is List)
           for (final group in timeUp)
@@ -170,6 +359,7 @@ class HaLockState {
                 pausedName: group["paused"] is Map ? _text(group["paused"]["name"]) : null,
                 pauseReason: group["paused"] is Map ? _text(group["paused"]["reason"]) : null,
                 pauseUntil: group["paused"] is Map ? _time(group["paused"]["until"]) : null,
+                askable: group["paused"] is Map && group["paused"]["askable"] == true,
               ),
       ],
     );
@@ -177,7 +367,14 @@ class HaLockState {
 
   /// Whether the kid may ask for more time here at all: a kids profile on a paired TV, with time up and nothing more
   /// holding it (more time doesn't end a pause, a bedtime or a school time).
-  bool get canAsk => paired && kids && !paused && lockKind == null && timeUp.any((g) => !g.paused);
+  /// An app limit Home Assistant marks askable may be asked past too.
+  bool get canAsk => paired && kids && !paused && lockKind == null && timeUp.any((g) => !g.paused || g.askable);
+
+  /// The other things holding the kid besides [lockKind] (a pause during bedtime, say).
+  List<HaLockKind> get otherLockKinds => [
+        for (final kind in lockKinds)
+          if (kind != lockKind) kind,
+      ];
 
   /// The adult's pause of the held group or app, when that's what holds it (by its name as the TV was told).
   HaTimeUpGroup? pauseOf(String? heldName) {

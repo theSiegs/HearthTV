@@ -4,6 +4,7 @@ import 'package:flauncher/flauncher_channel.dart';
 import 'package:flauncher/widgets/settings/settings_panel.dart';
 import 'package:flauncher/widgets/settings/inputs_panel.dart';
 import 'package:flauncher/widgets/settings/notifications_panel.dart';
+import 'package:flauncher/providers/apps_service.dart';
 import 'package:flauncher/providers/tv_inputs_service.dart';
 import 'package:flauncher/providers/notifications_service.dart';
 import 'package:flauncher/providers/settings_service.dart';
@@ -25,6 +26,7 @@ import 'package:flauncher/widgets/title_pill.dart';
 import 'package:flauncher/widgets/focus_keyboard_listener.dart';
 import 'package:flauncher/widgets/app_card_keys.dart';
 import 'package:flauncher/widgets/setup/setup_chip.dart';
+import 'package:flauncher/widgets/time_left.dart';
 
 class FocusAwareAppBar extends StatefulWidget implements PreferredSizeWidget
 {
@@ -47,6 +49,7 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
   final FocusNode _searchFocusNode = FocusNode();
   final FocusNode _dateTimeFocusNode = FocusNode();
   final FocusNode _dataUsageFocusNode = FocusNode();
+  final FocusNode _timeLeftFocusNode = FocusNode();
 
   @visibleForTesting
   FocusNode get profileFocusNode => _profileFocusNode;
@@ -60,6 +63,7 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
     _searchFocusNode.dispose();
     _dateTimeFocusNode.dispose();
     _dataUsageFocusNode.dispose();
+    _timeLeftFocusNode.dispose();
     super.dispose();
   }
 
@@ -232,7 +236,7 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
               ),
             ],
           ),
-          // Right side: what setup left undone, Weather and Date/Time
+          // Right side: what setup left undone, a kid's time left today, Weather and Date/Time
           actions: [
             Padding(
               padding: const EdgeInsets.only(left: 16, right: 32),
@@ -240,6 +244,19 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const SetupChip(),
+                  // Shows only in a kids profile on a TV paired with Home Assistant
+                  if (context.read<FLauncherChannel?>() case final channel?)
+                    TimeLeftPill(
+                      channel: channel,
+                      focusNode: _timeLeftFocusNode,
+                      profile: context.read<ProfileService?>(),
+                      appName: (package) {
+                        for (final app in context.read<AppsService?>()?.applications ?? const []) {
+                          if (app.packageName == package) return app.name;
+                        }
+                        return null;
+                      },
+                    ),
                   Consumer<WeatherService>(
                     builder: (context, weatherService, _) {
                       return Selector<SettingsService, bool>(

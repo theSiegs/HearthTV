@@ -6447,6 +6447,156 @@ abstract class AppLocalizations {
   /// **'Couldn\'t reach Home Assistant. Try again in a moment.'**
   String get askUnreachable;
 
+  /// Home screen top bar and time detail (a kids profile, Home Assistant's Hearth integration): today's time left when Home Assistant gave no line of its own; {left} is a length (timeUpMinutes, timeUpHours or timeUpHoursMinutes)
+  ///
+  /// In en, this message translates to:
+  /// **'{left} left today'**
+  String timeLeftToday(String left);
+
+  /// Home screen top bar and time detail: today's time is used up
+  ///
+  /// In en, this message translates to:
+  /// **'No time left today'**
+  String get timeLeftNone;
+
+  /// Home screen top bar and time detail: only bonus time is left today; {left} is a length
+  ///
+  /// In en, this message translates to:
+  /// **'{left} bonus left'**
+  String timeLeftBonusOnly(String left);
+
+  /// Home screen top bar and time detail: an adult made today's time unlimited (no end given)
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited today'**
+  String get timeLeftUnlimited;
+
+  /// Home screen top bar and time detail: an adult made time unlimited until then; {time} is a time of day, such as 6:00 PM
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited until {time}'**
+  String timeLeftUnlimitedUntil(String time);
+
+  /// Time detail dialog title (opened from the time left on the home screen's top bar)
+  ///
+  /// In en, this message translates to:
+  /// **'Your time today'**
+  String get timeLeftTitle;
+
+  /// Time detail: bonus time an adult gave today; {left} and {total} are lengths
+  ///
+  /// In en, this message translates to:
+  /// **'Bonus time: {left} left of {total}'**
+  String timeLeftBonus(String left, String total);
+
+  /// Time detail: a category's time left when Home Assistant gave no line; {group} is its name, such as Games; {left} a length
+  ///
+  /// In en, this message translates to:
+  /// **'{group}: {left} left'**
+  String timeLeftCategory(String group, String left);
+
+  /// Time detail: an adult raised a category's limit until a time; {group} is its name, {time} a time of day
+  ///
+  /// In en, this message translates to:
+  /// **'{group}: extra time until {time}'**
+  String timeLeftCategoryRaisedUntil(String group, String time);
+
+  /// Time detail: an adult raised a category's limit for today; {group} is its name
+  ///
+  /// In en, this message translates to:
+  /// **'{group}: extra time today'**
+  String timeLeftCategoryRaised(String group);
+
+  /// Time detail: a category's own bonus time left when Home Assistant gave no line; {group} is its name, {left} a length
+  ///
+  /// In en, this message translates to:
+  /// **'{group}: {left} bonus left'**
+  String timeLeftCategoryBonus(String group, String left);
+
+  /// Time detail and time's up card: an adult allowed a category (or app) until a time; {group} is its name, {time} a time of day
+  ///
+  /// In en, this message translates to:
+  /// **'{group} allowed until {time}'**
+  String timeLeftAllowedUntil(String group, String time);
+
+  /// Time detail and time's up card: an adult allowed an app or category until the kid gets somewhere; {what} is its name, {ends} Home Assistant's words, such as ends when you get home
+  ///
+  /// In en, this message translates to:
+  /// **'{what} allowed · {ends}'**
+  String timeLeftAllowEnds(String what, String ends);
+
+  /// As timeLeftAllowEnds when the app's name isn't known; {ends} is Home Assistant's words, such as ends when you get home
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed · {ends}'**
+  String timeLeftAllowEndsUnnamed(String ends);
+
+  /// Time detail: an adult took today's School time off
+  ///
+  /// In en, this message translates to:
+  /// **'No School time today'**
+  String get timeLeftSchoolOff;
+
+  /// Time detail: heading above where today's bonus time and other extra time came from
+  ///
+  /// In en, this message translates to:
+  /// **'Where extra time came from'**
+  String get timeLeftWhereFrom;
+
+  /// Time's up card: an app's own daily limit (set in Hearth) is used up for today; {app} is the app's name
+  ///
+  /// In en, this message translates to:
+  /// **'{app}: daily limit reached'**
+  String timeUpAppLimit(String app);
+
+  /// Time's up card: under timeUpAppLimit
+  ///
+  /// In en, this message translates to:
+  /// **'It opens again tomorrow'**
+  String get timeUpAppLimitBack;
+
+  /// Time's up card: an adult blocked this app; {app} is the app's name
+  ///
+  /// In en, this message translates to:
+  /// **'{app} is blocked'**
+  String timeUpAppBlocked(String app);
+
+  /// Time's up card: under timeUpAppBlocked
+  ///
+  /// In en, this message translates to:
+  /// **'An adult blocked this app'**
+  String get timeUpAppBlockedHint;
+
+  /// Time's up card: other things holding the kid besides the first one; {what} is a list such as screens paused, School time
+  ///
+  /// In en, this message translates to:
+  /// **'Also: {what}'**
+  String timeUpAlso(String what);
+
+  /// Time's up card: in timeUpAlso's list, the bedtime lock
+  ///
+  /// In en, this message translates to:
+  /// **'bedtime'**
+  String get timeUpAlsoBedtime;
+
+  /// Time's up card: in timeUpAlso's list, the School time lock
+  ///
+  /// In en, this message translates to:
+  /// **'School time'**
+  String get timeUpAlsoSchoolTime;
+
+  /// Time's up card: in timeUpAlso's list, a family pause
+  ///
+  /// In en, this message translates to:
+  /// **'screens paused'**
+  String get timeUpAlsoPause;
+
+  /// Time's up card: in timeUpAlso's list, any other lock
+  ///
+  /// In en, this message translates to:
+  /// **'another lock'**
+  String get timeUpAlsoOther;
+
   /// Time's up card: Home Assistant refused the request for another reason
   ///
   /// In en, this message translates to:

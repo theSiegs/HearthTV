@@ -3873,6 +3873,109 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t reach Home Assistant. Try again in a moment.';
 
   @override
+  String timeLeftToday(String left) {
+    return '$left left today';
+  }
+
+  @override
+  String get timeLeftNone => 'No time left today';
+
+  @override
+  String timeLeftBonusOnly(String left) {
+    return '$left bonus left';
+  }
+
+  @override
+  String get timeLeftUnlimited => 'Unlimited today';
+
+  @override
+  String timeLeftUnlimitedUntil(String time) {
+    return 'Unlimited until $time';
+  }
+
+  @override
+  String get timeLeftTitle => 'Your time today';
+
+  @override
+  String timeLeftBonus(String left, String total) {
+    return 'Bonus time: $left left of $total';
+  }
+
+  @override
+  String timeLeftCategory(String group, String left) {
+    return '$group: $left left';
+  }
+
+  @override
+  String timeLeftCategoryRaisedUntil(String group, String time) {
+    return '$group: extra time until $time';
+  }
+
+  @override
+  String timeLeftCategoryRaised(String group) {
+    return '$group: extra time today';
+  }
+
+  @override
+  String timeLeftCategoryBonus(String group, String left) {
+    return '$group: $left bonus left';
+  }
+
+  @override
+  String timeLeftAllowedUntil(String group, String time) {
+    return '$group allowed until $time';
+  }
+
+  @override
+  String timeLeftAllowEnds(String what, String ends) {
+    return '$what allowed · $ends';
+  }
+
+  @override
+  String timeLeftAllowEndsUnnamed(String ends) {
+    return 'Allowed · $ends';
+  }
+
+  @override
+  String get timeLeftSchoolOff => 'No School time today';
+
+  @override
+  String get timeLeftWhereFrom => 'Where extra time came from';
+
+  @override
+  String timeUpAppLimit(String app) {
+    return '$app: daily limit reached';
+  }
+
+  @override
+  String get timeUpAppLimitBack => 'It opens again tomorrow';
+
+  @override
+  String timeUpAppBlocked(String app) {
+    return '$app is blocked';
+  }
+
+  @override
+  String get timeUpAppBlockedHint => 'An adult blocked this app';
+
+  @override
+  String timeUpAlso(String what) {
+    return 'Also: $what';
+  }
+
+  @override
+  String get timeUpAlsoBedtime => 'bedtime';
+
+  @override
+  String get timeUpAlsoSchoolTime => 'School time';
+
+  @override
+  String get timeUpAlsoPause => 'screens paused';
+
+  @override
+  String get timeUpAlsoOther => 'another lock';
+
+  @override
   String get askFailed => 'Couldn\'t ask just now. Try again in a moment.';
 
   @override

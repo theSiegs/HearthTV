@@ -89,4 +89,81 @@ void main() {
     expect(minutesRoundedUp(const Duration(minutes: 7)), 7);
     expect(minutesRoundedUp(Duration.zero), 1);
   });
+
+  test("reads today's time, bonus time, categories, allows and where extra time came from", () {
+    final state = HaLockState.fromMap({
+      "paired": true,
+      "kids": true,
+      "lock": {"kind": "bedtime", "kinds": ["bedtime", "pause"]},
+      "time": {
+        "text": "1 h 10 min left today",
+        "todayLeft": 70,
+        "bonus": 60,
+        "bonusLeft": 40,
+        "categories": [
+          {"id": "games", "name": "Games", "left": 25, "text": "Games: 25 min left", "raised": true,
+            "until": ms(DateTime(2026, 10, 26, 17))},
+          {"name": ""},
+        ],
+        "categoryBonuses": [
+          {"id": "messaging", "name": "Messaging", "bonus": 15, "bonusLeft": 10, "text": "Messaging: 10 min bonus left"}
+        ],
+        "origins": [
+          {"kind": "bonus", "text": "Bonus +60 · added by Alex in Hearth · 3:21 PM", "at": ms(DateTime(2026, 10, 26, 15, 21))}
+        ],
+      },
+      "allowedUntil": [
+        {"group": "video", "name": "Video", "until": ms(DateTime(2026, 10, 26, 19))},
+        {"group": "games", "name": "Games", "until": null},
+      ],
+      "allowEnds": [
+        {"app": "com.example.chat", "text": "ends when you get home"}
+      ],
+      "schoolTimeOff": true,
+    });
+    expect(state.lockKinds, [HaLockKind.bedtime, HaLockKind.pause]);
+    expect(state.otherLockKinds, [HaLockKind.pause]);
+    final time = state.time!;
+    expect(time.text, "1 h 10 min left today");
+    expect(time.todayLeft, 70);
+    expect(time.bonusLeft, 40);
+    expect(time.unlimited, isFalse);
+    expect(time.categories.single.raised, isTrue);
+    expect(time.categories.single.raisedUntil, DateTime(2026, 10, 26, 17));
+    expect(time.categoryBonuses.single.bonusLeft, 10);
+    expect(time.origins.single.text, "Bonus +60 · added by Alex in Hearth · 3:21 PM");
+    expect(time.hasExtra, isTrue);
+    expect(state.allowedUntil.single.name, "Video");
+    expect(state.allowEnds.single.app, "com.example.chat");
+    expect(state.schoolTimeOff, isTrue);
+  });
+
+  test("an older Home Assistant: no time, no allows, no other kinds", () {
+    final state = HaLockState.fromMap({"paired": true, "kids": true, "lock": {"kind": "bedtime"}});
+    expect(state.time, isNull);
+    expect(state.lockKinds, isEmpty);
+    expect(state.allowedUntil, isEmpty);
+    expect(state.allowEnds, isEmpty);
+    expect(state.schoolTimeOff, isFalse);
+    expect(HaTimeView.fromMap({"todayLeft": 45}).hasExtra, isFalse);
+  });
+
+  test("app limits and blocks are told apart from pauses, and an askable one may be asked past", () {
+    const limit = HaTimeUpGroup("app_limit:chat", "Chat (daily limit reached)", paused: true);
+    const block = HaTimeUpGroup("block:com.example.chat", "Chat (blocked)", paused: true);
+    const pause = HaTimeUpGroup("pause:app:com.example.chat", "Chat (paused)", paused: true);
+    expect(limit.isAppLimit, isTrue);
+    expect(block.isBlock, isTrue);
+    expect(pause.isAppLimit || pause.isBlock, isFalse);
+    expect(const HaLockState(paired: true, kids: true, timeUp: [limit]).canAsk, isFalse);
+    final askable = HaLockState.fromMap({
+      "paired": true,
+      "kids": true,
+      "timeUp": [
+        {"id": "app_limit:chat", "name": "Chat (daily limit reached)", "paused": {"name": "Chat", "askable": true}}
+      ],
+    });
+    expect(askable.timeUp.single.askable, isTrue);
+    expect(askable.canAsk, isTrue);
+  });
 }

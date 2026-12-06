@@ -20,13 +20,18 @@ import 'dart:async';
 import 'package:flauncher/flauncher_channel.dart';
 import 'package:flauncher/l10n/app_localizations.dart';
 import 'package:flauncher/models/ha_lock_state.dart';
+import 'package:flauncher/providers/apps_service.dart';
 import 'package:flauncher/quiet_failure.dart';
 import 'package:flauncher/widgets/settings/hearth_dialog.dart';
+import 'package:flauncher/widgets/time_left.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 /// Why a kids profile can't open an app now, as the Hearth integration for Home Assistant says it: a family pause
 /// (its reason, until when), a bedtime or school time, or a group's time up today; and, when time is up and nothing
-/// else holds the kid, a way to ask an adult for more (15, 30, 45 or 60 minutes) with the answer as it comes.
+/// else holds the kid, a way to ask an adult for more (15, 30, 45 or 60 minutes) with the answer as it comes. An app's
+/// own daily limit or an adult's block says so ("WhatsApp: daily limit reached", "WhatsApp is blocked"), and what else
+/// holds the kid and what an adult allowed past it show beneath.
 ///
 /// Without Home Assistant it shows [fallback] (nothing when that's null too) and no button: Hearth works as before.
 class TimeUpCard extends StatefulWidget {
@@ -170,15 +175,16 @@ class _TimeUpCardState extends State<TimeUpCard> {
   }
 
   /// "40 min", "1 h", "1 h 10 min".
-  static String _length(AppLocalizations l10n, int minutes) {
-    final hours = minutes ~/ 60, rest = minutes % 60;
-    if (hours == 0) return l10n.timeUpMinutes(rest);
-    return rest == 0 ? l10n.timeUpHours(hours) : l10n.timeUpHoursMinutes(hours, rest);
-  }
+  static String _length(AppLocalizations l10n, int minutes) => timeLength(l10n, minutes);
 
-  String _time(BuildContext context, DateTime at) => MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(at),
-      alwaysUse24HourFormat: MediaQuery.maybeAlwaysUse24HourFormatOf(context) ?? false);
+  String _time(BuildContext context, DateTime at) => clockTime(context, at);
+
+  static String _kindName(AppLocalizations l10n, HaLockKind kind) => switch (kind) {
+        HaLockKind.bedtime => l10n.timeUpAlsoBedtime,
+        HaLockKind.schoolTime => l10n.timeUpAlsoSchoolTime,
+        HaLockKind.pause => l10n.timeUpAlsoPause,
+        HaLockKind.other => l10n.timeUpAlsoOther,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -189,12 +195,17 @@ class _TimeUpCardState extends State<TimeUpCard> {
     final heldPause = state.pauseOf(widget.heldGroup);
     IconData icon = Icons.nightlight_round;
     String? title;
+    String? subtitle;
     DateTime? until;
+    // What it says holds the kid first: the rest of the lock's kinds are said beneath
+    HaLockKind? shown;
     if (state.paused || widget.heldByPause) {
       icon = Icons.pause_circle_outline;
       title = state.pauseReason != null ? l10n.timeUpPaused(state.pauseReason!) : l10n.timeUpPausedNoReason;
       until = state.pauseUntil;
+      shown = HaLockKind.pause;
     } else if (state.lockKind != null) {
+      shown = state.lockKind;
       (icon, title) = switch (state.lockKind!) {
         HaLockKind.bedtime => (Icons.nightlight_round, l10n.timeUpBedtime),
         HaLockKind.schoolTime => (Icons.school_outlined, l10n.timeUpSchoolTime),
@@ -202,6 +213,15 @@ class _TimeUpCardState extends State<TimeUpCard> {
         HaLockKind.other => (Icons.lock_outline, l10n.timeUpLocked),
       };
       until = state.lockUntil;
+    } else if (heldPause != null && heldPause.isAppLimit) {
+      // An app's own daily limit, used up: not a pause, and it opens again tomorrow
+      icon = Icons.hourglass_bottom;
+      title = l10n.timeUpAppLimit(heldPause.pausedName ?? heldPause.name);
+      subtitle = l10n.timeUpAppLimitBack;
+    } else if (heldPause != null && heldPause.isBlock) {
+      icon = Icons.block;
+      title = l10n.timeUpAppBlocked(heldPause.pausedName ?? heldPause.name);
+      subtitle = l10n.timeUpAppBlockedHint;
     } else if (heldPause != null) {
       icon = Icons.pause_circle_outline;
       final name = heldPause.pausedName ?? heldPause.name;
@@ -222,6 +242,14 @@ class _TimeUpCardState extends State<TimeUpCard> {
     } else {
       title = widget.fallback;
     }
+    final also = shown == null ? const <HaLockKind>[] : state.lockKinds.where((k) => k != shown).toSet().toList();
+    // What an adult allowed past it: "Chat allowed · ends when you get home"
+    final allowed = allowLines(l10n, state, (at) => _time(context, at), appName: (package) {
+      for (final app in context.read<AppsService?>()?.applications ?? const []) {
+        if (app.packageName == package) return app.name;
+      }
+      return null;
+    });
 
     return Column(
       key: const Key("time_up_card"),
@@ -235,13 +263,30 @@ class _TimeUpCardState extends State<TimeUpCard> {
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 24)),
         ],
-        if (until != null) ...[
+        if (subtitle != null) ...[
+          const SizedBox(height: 6),
+          Text(subtitle,
+              key: const Key("time_up_subtitle"),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 16)),
+        ] else if (until != null) ...[
           const SizedBox(height: 6),
           Text(l10n.timeUpUntil(_time(context, until)),
               key: const Key("time_up_until"), style: const TextStyle(color: Colors.white70, fontSize: 16)),
         ],
-        // More time doesn't end an adult's pause of the held app or group
-        if (state.canAsk && heldPause == null) ..._askSection(context, l10n, now),
+        if (also.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(l10n.timeUpAlso(also.map((k) => _kindName(l10n, k)).join(", ")),
+              key: const Key("time_up_also"),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 16)),
+        ],
+        for (final line in allowed) ...[
+          const SizedBox(height: 6),
+          Text(line, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 16)),
+        ],
+        // More time doesn't end an adult's pause of the held app or group (unless Home Assistant says it may be asked)
+        if (state.canAsk && (heldPause == null || heldPause.askable)) ..._askSection(context, l10n, now),
       ],
     );
   }
@@ -331,7 +376,7 @@ Future<void> showTimeUpDialog(BuildContext context, FLauncherChannel channel, St
             // Nothing named and no pause: a lock (bedtime, School time) holds it, as the card then says
             heldByPause: group == null && (state.paused || state.lockKind == null),
             initial: state,
-            autofocus: state.canAsk && state.pauseOf(group) == null,
+            autofocus: state.canAsk && (state.pauseOf(group)?.askable ?? true),
           ),
           const SizedBox(height: 20),
           FocusableDialogButton(
