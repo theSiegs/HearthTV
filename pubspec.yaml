@@ -1,7 +1,7 @@
 name: flauncher
 description: "Hearth: a private home screen for Google TV."
 
-version: 2026.12.03+8386
+version: 2026.12.06+8387
 
 environment:
   sdk: ">=3.10.0 <4.0.0"
