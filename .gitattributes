@@ -1,2 +1,3 @@
-# Copies of other repos' test vectors: keep their bytes (their sha256 is pinned).
+# Test vectors shared with other repos by sha256 pin: keep their bytes.
 test/contract_fixtures/kid-time/** -text
+android/app/src/test/resources/contract_fixtures/remote-wire-cases.json -text
