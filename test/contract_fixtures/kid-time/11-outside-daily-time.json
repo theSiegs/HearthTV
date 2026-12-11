@@ -1,0 +1,28 @@
+{
+  "name": "minutes outside daily time for another reason (no unlimited): shown, not counted",
+  "now": "2026-11-25T16:00:00Z",
+  "zone": "UTC",
+  "h24": true,
+  "time": {
+    "today_left": 60,
+    "today_minutes": 120,
+    "used": 60,
+    "uncounted": 15,
+    "by_category": [
+      {
+        "id": "games",
+        "name": "Games",
+        "minutes": 60
+      }
+    ]
+  },
+  "expect": {
+    "left": "1 h left today",
+    "used_line": "used 1 h 15 · games 1 h · outside daily time 15 min",
+    "bar": [
+      "Used",
+      "NotCounted",
+      "Left"
+    ]
+  }
+}

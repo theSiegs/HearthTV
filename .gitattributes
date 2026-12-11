@@ -1,0 +1,2 @@
+# Copies of other repos' test vectors: keep their bytes (their sha256 is pinned).
+test/contract_fixtures/kid-time/** -text

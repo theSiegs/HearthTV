@@ -1,0 +1,37 @@
+{
+  "name": "no daily time set: any category limit is the tighter one",
+  "now": "2026-11-25T16:00:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "time": {
+    "used": 30,
+    "categories": [
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "limit": 60,
+        "limit_today": 60,
+        "left": 30,
+        "used": 30
+      }
+    ],
+    "by_category": [
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "minutes": 30
+      }
+    ]
+  },
+  "expect": {
+    "left": "no limit today",
+    "out": false,
+    "used_line": "youtube 30 min, 30 min left",
+    "tighter": [
+      "youtube"
+    ],
+    "bar": [
+      "Used"
+    ]
+  }
+}

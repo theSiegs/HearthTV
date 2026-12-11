@@ -1,0 +1,37 @@
+{
+  "name": "an older Hearth (no total_minutes or unlimited_minutes): the ended windows say what they can",
+  "now": "2026-11-25T16:00:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "time": {
+    "today_left": 40,
+    "today_minutes": 180,
+    "used": 140,
+    "unlimited": {
+      "until": "2026-11-25T18:00:00+00:00"
+    },
+    "unlimited_today": [
+      {
+        "start": "2026-11-25T12:00:00+00:00",
+        "end": "2026-11-25T12:30:00+00:00",
+        "minutes": 30
+      }
+    ],
+    "by_category": [
+      {
+        "id": "games",
+        "name": "Games",
+        "minutes": 140
+      }
+    ]
+  },
+  "expect": {
+    "left": "unlimited until 6 pm",
+    "used_line": "used 2 h 50 · games 2 h 20 · unlimited 30 min, not counted",
+    "bar": [
+      "Used",
+      "NotCounted",
+      "Unlimited"
+    ]
+  }
+}

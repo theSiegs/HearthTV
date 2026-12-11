@@ -1,0 +1,44 @@
+{
+  "name": "no time left: amber, no category words",
+  "now": "2026-11-25T16:00:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "time": {
+    "today_left": 0,
+    "today_minutes": 180,
+    "used": 180,
+    "categories": [
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "limit": 60,
+        "limit_today": 60,
+        "left": 0,
+        "used": 60
+      }
+    ],
+    "by_category": [
+      {
+        "id": "games",
+        "name": "Games",
+        "minutes": 120
+      },
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "minutes": 60
+      }
+    ]
+  },
+  "expect": {
+    "left": "no time left today",
+    "out": true,
+    "used_line": "games 2 h · youtube 1 h",
+    "tighter": [],
+    "can_add": true,
+    "bar": [
+      "Used",
+      "Used"
+    ]
+  }
+}

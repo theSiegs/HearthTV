@@ -1,0 +1,25 @@
+{
+  "name": "Hearth out of reach: the last state with its age, the button off with the reason",
+  "now": "2026-11-25T17:30:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "stale_since": "2026-11-25T17:10:00Z",
+  "time": {
+    "today_left": 70,
+    "today_minutes": 180,
+    "used": 110,
+    "by_category": [
+      {
+        "id": "games",
+        "name": "Games",
+        "minutes": 110
+      }
+    ]
+  },
+  "expect": {
+    "left": "1 h 10 min left today",
+    "as_of": "as of 5:10 pm",
+    "can_add": false,
+    "reason": "can't reach home assistant"
+  }
+}

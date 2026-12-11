@@ -1,0 +1,20 @@
+{
+  "name": "nothing used yet today",
+  "now": "2026-11-25T08:00:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "time": {
+    "today_left": 180,
+    "today_minutes": 180,
+    "used": 0,
+    "by_category": []
+  },
+  "expect": {
+    "left": "3 h left today",
+    "used_line": "nothing used yet today",
+    "tighter": [],
+    "bar": [
+      "Left"
+    ]
+  }
+}

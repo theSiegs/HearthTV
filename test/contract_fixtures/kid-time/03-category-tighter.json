@@ -1,0 +1,48 @@
+{
+  "name": "youtube has less left than daily time: its own left shows; games has more and says nothing",
+  "now": "2026-11-25T16:00:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "time": {
+    "today_left": 70,
+    "today_minutes": 180,
+    "used": 110,
+    "categories": [
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "limit": 60,
+        "limit_today": 60,
+        "left": 20,
+        "used": 40
+      },
+      {
+        "id": "games",
+        "name": "Games",
+        "limit": 240,
+        "limit_today": 240,
+        "left": 130,
+        "used": 70
+      }
+    ],
+    "by_category": [
+      {
+        "id": "games",
+        "name": "Games",
+        "minutes": 70
+      },
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "minutes": 40
+      }
+    ]
+  },
+  "expect": {
+    "left": "1 h 10 min left today",
+    "used_line": "games 1 h 10 · youtube 40 min, 20 min left",
+    "tighter": [
+      "youtube"
+    ]
+  }
+}

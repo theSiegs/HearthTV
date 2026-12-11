@@ -1,0 +1,25 @@
+{
+  "name": "a pause holds: its words lead and the button is off",
+  "now": "2026-11-25T17:30:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "stop": "screens paused till 6 pm",
+  "time": {
+    "today_left": 70,
+    "today_minutes": 180,
+    "used": 110,
+    "by_category": [
+      {
+        "id": "games",
+        "name": "Games",
+        "minutes": 110
+      }
+    ]
+  },
+  "expect": {
+    "left": "screens paused till 6 pm",
+    "out": false,
+    "can_add": false,
+    "reason": null
+  }
+}
