@@ -9,7 +9,7 @@ installs, and the Watch Next provider.
 
 ## Requirements
 
-- Flutter **3.47.8** (pinned in `pubspec.yaml`)
+- Flutter **3.50.3** (pinned in `pubspec.yaml`)
 - JDK 21 and the Android SDK (compile SDK 36, target SDK 35) with the NDK Flutter asks for (it installs it on the first build)
 - A Google TV device or emulator. Profile features need Google TV; the Google TV emulator images work for most of it
   (see [Testing profiles](#testing-profiles)).
