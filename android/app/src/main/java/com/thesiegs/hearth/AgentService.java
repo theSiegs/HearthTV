@@ -496,6 +496,12 @@ public class AgentService extends Service {
                     mSendCalendar.run();
                 });
                 break;
+            case "pausePlayback":
+                // A Hearth integration notice for this kid asks to pause (notices v2): what plays here pauses
+                mHandler.post(() -> {
+                    if (mNowPlaying != null) mNowPlaying.pause();
+                });
+                break;
             case "forgetAdbKey":
                 // Hearth no longer shares its adb key with the profiles' copies: delete the one an older version sent
                 forgetSharedKey();

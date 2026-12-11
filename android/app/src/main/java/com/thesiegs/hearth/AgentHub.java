@@ -514,6 +514,17 @@ final class AgentHub {
         return true;
     }
 
+    /**
+     * Asks the profile's agent to pause what plays there (a Hearth integration notice that pauses, notices v2); false
+     * when not connected.
+     */
+    static boolean pausePlayback(long serial) {
+        Connection connection = sConnections.get(serial);
+        if (connection == null) return false;
+        connection.send(json("type", "pausePlayback"));
+        return true;
+    }
+
     /** Tells Hearth's Continue Watching to re-read (MainActivity listens on this address too). */
     private static void notifyWatchNextChanged() {
         Context context = sContext;

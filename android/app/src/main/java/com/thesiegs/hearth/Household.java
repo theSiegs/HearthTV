@@ -1660,6 +1660,7 @@ final class Household {
         List<HouseholdNotices.Notice> visible = HouseholdNotices.visible(log.all(), personOf(context, key),
                 ProfileUsers.isKids(context), ownTv, now);
         sNotices = new Notices(key, visible);
+        if (ProfileUsers.isKids(context)) pauseForNotices(context, visible);
         List<HouseholdNotices.Notice> popUp = new ArrayList<>();
         synchronized (sPopped) {
             if (sPopped.size() > 1000) sPopped.clear();
@@ -1735,9 +1736,17 @@ final class Household {
             HouseholdNotices.Notice n = HouseholdNotices.parse(log.get(HouseholdNotices.KIND, person, item));
             if (n == null || n.at != at || index < 0 || index >= n.actions.size()) return;
             if (n.fromIntegration()) {
-                // The Hearth integration's: a Parent PIN or a parent's phone, asked of the integration. Only one the
-                // profile on screen sees (never in a kids profile)
-                if (listedIntegrationNotice(app, person, item) != null) openIntegrationPress(app, n, index);
+                // The Hearth integration's, as the profile on screen sees it (a kids profile: answer buttons only)
+                HouseholdNotices.Notice listed = listedIntegrationNotice(app, person, item);
+                if (listed == null || index >= listed.actions.size()) return;
+                HouseholdNotices.Action action = listed.actions.get(index);
+                if (action.answer) {
+                    // An answer button (notices v2): no PIN or phone, nothing runs
+                    answerIntegrationNotice(app, listed, action);
+                } else if (!ProfileUsers.isKids(app)) {
+                    // A Parent PIN or a parent's phone, asked of the integration (never in a kids profile)
+                    openIntegrationPress(app, listed, index);
+                }
                 return;
             }
             long now = System.currentTimeMillis();
@@ -1807,9 +1816,9 @@ final class Household {
 
     /**
      * The integration's state document came with these notices (none: it has none now). Each is filed in the Bell like a
-     * Home Assistant notification (a tag replaces, {@code for} names the person, none is every adult), never for a kids
-     * profile; an unchanged one isn't written again; and one an earlier document had and this one doesn't is cleared,
-     * on every TV of the household.
+     * Home Assistant notification (a tag replaces, {@code for} names the person, none is every adult); one for a kid
+     * (notices v2) only with its answer buttons; an unchanged one isn't written again; and one an earlier document had
+     * and this one doesn't is cleared, on every TV of the household.
      */
     static void onIntegrationNotices(Context context, List<HaNotices.Item> items) {
         Context app = context.getApplicationContext();
@@ -1830,15 +1839,18 @@ final class Household {
         String writer = log == LOCAL_NOTICES ? LOCAL_NOTICES_TV : store(app).tvId();
         List<HouseholdNotices.Person> people = null;
         boolean changed = false;
-        for (HaNotices.Item n : items) {
+        for (HaNotices.Item given : items) {
+            HaNotices.Item n = given;
             if (sAnsweredNotices.containsKey(n.key)) continue;
             String person = HouseholdNotices.ALL_ADULTS;
             if (n.target != null) {
                 if (people == null) people = people(app);
                 person = HouseholdNotices.target(n.target, people,
                         HaIntegration.isPaired(app) ? HaIntegration.deviceId(app) : null);
-                // No one here, or a kid: not this TV's to show
-                if (person == null || kidsPerson(app, people, person)) continue;
+                // No one here: not this TV's to show
+                if (person == null) continue;
+                // A kid's (notices v2): only its answer buttons, never one that runs something
+                if (kidsPerson(app, people, person)) n = HaNotices.answersOnly(n);
             }
             String item = HaNotices.item(person, n);
             String value = HaNotices.value(n, now);
@@ -1858,8 +1870,9 @@ final class Household {
                 sPopped.add(entry.item + "@" + HouseholdLog.millisOf(entry));
                 first = sPopped.add(poppedMark(kept));
             }
-            boolean forOnScreen = HouseholdNotices.ALL_ADULTS.equals(person) || person.equals(onScreen);
-            if (first && !before.contains(mark) && forOnScreen && !kidsOnScreen && HaNotices.popsUp(kept.urgency)) {
+            // Every adult's never pops up in a kids profile; a kid's own does, in that kid's profile
+            boolean forOnScreen = HouseholdNotices.ALL_ADULTS.equals(person) ? !kidsOnScreen : person.equals(onScreen);
+            if (first && !before.contains(mark) && forOnScreen && HaNotices.popsUp(kept.urgency)) {
                 popUp.add(kept);
             }
         }
@@ -1913,6 +1926,46 @@ final class Household {
         // integration picks the phones)
         press.put("phone", !ParentApproval.parentPhones(context).isEmpty());
         MainActivity.openNoticePress(context, press);
+    }
+
+    /**
+     * An answer button pressed (notices v2): the integration is told which answer was chosen, with no PIN, off the
+     * household thread. Answered (200), or gone there (404): it goes here and from every TV; anything else leaves it.
+     */
+    private static void answerIntegrationNotice(Context app, HouseholdNotices.Notice n, HouseholdNotices.Action action) {
+        if (!HaIntegration.isPaired(app)) return;
+        HaApi.EXECUTOR.execute(() -> {
+            if (!HaIntegration.answerNotice(app, n.key, action.id)) return;
+            EXEC.execute(() -> sAnsweredNotices.put(n.key, System.currentTimeMillis()));
+            clearNotice(app, n.person, n.item);
+        });
+    }
+
+    /** Notices that paused what's playing here already (key and when written), so each does it once. */
+    private static final String PAUSED_KEY = "paused";
+    private static final int MAX_PAUSED = 100;
+
+    /**
+     * A kids profile on screen sees these: each of the integration's that asks to pause (a parent's message to the kid)
+     * pauses what's playing in that profile, once, through Hearth's agent there. Not marked done while the agent can't be
+     * reached, so the pause comes once it can. Household thread.
+     */
+    private static void pauseForNotices(Context context, List<HouseholdNotices.Notice> visible) {
+        SharedPreferences prefs = context.getSharedPreferences(INTEGRATION_NOTICES_PREFS, Context.MODE_PRIVATE);
+        Set<String> paused = null;
+        boolean changed = false;
+        for (HouseholdNotices.Notice n : visible) {
+            if (!n.fromIntegration() || !n.pause) continue;
+            if (paused == null) paused = HaNotices.pausedFromJson(prefs.getString(PAUSED_KEY, null));
+            String mark = HaNotices.pausedMark(n.key, n.at);
+            if (paused.contains(mark)) continue;
+            if (!AgentHub.pausePlayback(ProfileUsers.activeSerial(context))) continue;
+            paused.add(mark);
+            changed = true;
+        }
+        if (changed) {
+            prefs.edit().putString(PAUSED_KEY, HaNotices.pausedToJson(paused, MAX_PAUSED)).apply();
+        }
     }
 
     /**

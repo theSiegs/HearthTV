@@ -282,6 +282,22 @@ final class ProfilePlayback {
             check(true);
         }
 
+        /** Pauses every session here that is playing (Hearth asked: a notice that pauses). Whether one was. */
+        boolean pause() {
+            boolean any = false;
+            for (MediaController controller : mControllers) {
+                try {
+                    PlaybackState state = controller.getPlaybackState();
+                    if (state == null || state.getState() != PlaybackState.STATE_PLAYING) continue;
+                    controller.getTransportControls().pause();
+                    any = true;
+                } catch (RuntimeException ignored) {
+                    // A session that went away meanwhile
+                }
+            }
+            return any;
+        }
+
         private void setControllers(List<MediaController> controllers) {
             for (MediaController controller : mControllers) {
                 try {

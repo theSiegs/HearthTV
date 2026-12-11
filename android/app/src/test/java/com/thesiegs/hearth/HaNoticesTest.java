@@ -148,16 +148,121 @@ public class HaNoticesTest {
         assertTrue(HouseholdNotices.visible(log.all(), KID, true, "tv-x", NOW).isEmpty());
     }
 
+    // ---- Notices v2: a kid's notices, answer buttons, pause ----
+
+    /** A parent's message to a kid as hearth.notify v2 sends it to a TV with notices.v2. */
+    private static JSONObject kidsNotice(String key) throws JSONException {
+        return new JSONObject().put("key", key).put("tag", key).put("title", "Dinner").put("message", "Come down")
+                .put("urgency", "urgent").put("for", "person.kid").put("pause", true).put("actions", new JSONArray()
+                        .put(new JSONObject().put("id", "0").put("title", "Coming").put("answer", true))
+                        .put(new JSONObject().put("id", "1").put("title", "Allow +15"))
+                        .put(new JSONObject().put("id", "2").put("title", "5 more minutes").put("answer", true)));
+    }
+
     @Test
-    public void evenOneNamingAKid_neverShowsInAKidsProfile() throws JSONException {
-        HaNotices.Item item = HaNotices.fromDocument(document(notice("k1", "T", "x"))).get(0);
+    public void theTvDeclaresNoticesV2() {
+        assertTrue(HaStatusReporter.CAPS.contains("notices.v2"));
+        assertEquals("notices.v2", HaNotices.CAP_V2);
+    }
+
+    @Test
+    public void answerButtonsAndPause_areRead_andOlderNoticesHaveNeither() throws JSONException {
+        HaNotices.Item item = HaNotices.fromDocument(document(kidsNotice("k1"))).get(0);
+        assertTrue(item.pause);
+        assertEquals(3, item.actions.size());
+        assertTrue(item.actions.get(0).answer);
+        assertFalse(item.actions.get(1).answer);
+        assertTrue(item.actions.get(2).answer);
+        HaNotices.Item old = HaNotices.fromDocument(document(notice("k2", "T", "x"))).get(0);
+        assertFalse(old.pause);
+        assertFalse(old.actions.get(0).answer);
+    }
+
+    @Test
+    public void aKidsNotice_showsInThatKidsProfile_withItsAnswerButtonsOnly() throws JSONException {
+        HaNotices.Item item = HaNotices.answersOnly(HaNotices.fromDocument(document(kidsNotice("k1"))).get(0));
         HouseholdLog log = new HouseholdLog("tv-a");
         file(log, KID, item, NOW);
-        assertTrue(HouseholdNotices.visible(log.all(), KID, true, "tv-x", NOW).isEmpty());
-        // And one for Alex only to Alex
+        List<HouseholdNotices.Notice> seen = HouseholdNotices.visible(log.all(), KID, true, "tv-x", NOW);
+        assertEquals(1, seen.size());
+        HouseholdNotices.Notice n = seen.get(0);
+        assertTrue(n.fromIntegration());
+        assertTrue(n.pause);
+        assertEquals(2, n.actions.size());
+        assertEquals("0", n.actions.get(0).id);
+        assertEquals("2", n.actions.get(1).id);
+        assertTrue(n.actions.get(0).answer && n.actions.get(1).answer);
+        // Not another kid's, nor an adult's
+        assertTrue(HouseholdNotices.visible(log.all(), "a:other-kid", true, "tv-x", NOW).isEmpty());
+        assertTrue(HouseholdNotices.visible(log.all(), ALEX, false, "tv-x", NOW).isEmpty());
+    }
+
+    @Test
+    public void aKidsProfile_neverSeesAButtonThatRuns_evenOneAnotherTvFiled() throws JSONException {
+        // Filed with every button (as no TV of this version does for a kid): the kids profile still sees answers only
+        HaNotices.Item item = HaNotices.fromDocument(document(kidsNotice("k1"))).get(0);
+        HouseholdLog log = new HouseholdLog("tv-a");
+        file(log, KID, item, NOW);
+        HouseholdNotices.Notice n = HouseholdNotices.visible(log.all(), KID, true, "tv-x", NOW).get(0);
+        for (HouseholdNotices.Action a : n.actions) assertTrue(a.answer);
+        // A notice for a kid with no answer buttons shows with none
+        HaNotices.Item plain = HaNotices.answersOnly(HaNotices.fromDocument(document(
+                notice("k2", "T", "x").put("for", "person.kid"))).get(0));
+        assertTrue(plain.actions.isEmpty());
+    }
+
+    @Test
+    public void anAdultsNoticeKeepsEveryButton_answersAmongThem() throws JSONException {
+        HaNotices.Item item = HaNotices.fromDocument(document(kidsNotice("k1").put("for", "person.alex"))).get(0);
+        HouseholdLog log = new HouseholdLog("tv-a");
         file(log, ALEX, item, NOW);
-        assertEquals(1, HouseholdNotices.visible(log.all(), ALEX, false, "tv-x", NOW).size());
+        HouseholdNotices.Notice n = HouseholdNotices.visible(log.all(), ALEX, false, "tv-x", NOW).get(0);
+        assertEquals(3, n.actions.size());
+        assertFalse(n.actions.get(1).answer);
+        // One for Alex only to Alex
         assertTrue(HouseholdNotices.visible(log.all(), "a:sam", false, "tv-x", NOW).isEmpty());
+    }
+
+    @Test
+    public void pauseAndAnswers_changeWhatIsWritten() throws JSONException {
+        HaNotices.Item with = HaNotices.fromDocument(document(kidsNotice("k1"))).get(0);
+        HaNotices.Item without = HaNotices.fromDocument(document(kidsNotice("k1").put("pause", false))).get(0);
+        assertFalse(HaNotices.same(HaNotices.value(with, NOW), HaNotices.value(without, NOW)));
+        assertTrue(HaNotices.same(HaNotices.value(with, NOW), HaNotices.value(with, NOW + 1000)));
+        JSONObject noAnswer = kidsNotice("k1");
+        noAnswer.getJSONArray("actions").getJSONObject(0).remove("answer");
+        assertFalse(HaNotices.same(HaNotices.value(with, NOW),
+                HaNotices.value(HaNotices.fromDocument(document(noAnswer)).get(0), NOW)));
+    }
+
+    @Test
+    public void anAnswersPress_carriesNoPin_andSettlesOn200Or404() throws JSONException {
+        JSONObject body = HaNotices.answerBody("k1", "2");
+        assertEquals("k1", body.getString("key"));
+        assertEquals(2, body.get("action"));
+        assertTrue(body.getBoolean("answer"));
+        assertFalse(body.has("pin"));
+        assertFalse(body.has("approval"));
+        assertTrue(HaNotices.answerSettled(200));
+        assertTrue(HaNotices.answerSettled(404));
+        for (int code : new int[] {0, 400, 401, 403, 429, 500}) assertFalse(HaNotices.answerSettled(code));
+    }
+
+    @Test
+    public void eachNoticePausesOnce_markedByKeyAndWhenWritten() {
+        Set<String> marks = HaNotices.pausedFromJson(null);
+        marks.add(HaNotices.pausedMark("k1", NOW));
+        Set<String> back = HaNotices.pausedFromJson(HaNotices.pausedToJson(marks, 100));
+        assertTrue(back.contains(HaNotices.pausedMark("k1", NOW)));
+        // The same key sent again later is another message: it pauses again
+        assertFalse(back.contains(HaNotices.pausedMark("k1", NOW + 1)));
+        // Only the newest are kept
+        Set<String> many = new LinkedHashSet<>();
+        for (int i = 0; i < 5; i++) many.add(HaNotices.pausedMark("k" + i, NOW));
+        Set<String> kept = HaNotices.pausedFromJson(HaNotices.pausedToJson(many, 2));
+        assertEquals(new LinkedHashSet<>(Arrays.asList(HaNotices.pausedMark("k3", NOW),
+                HaNotices.pausedMark("k4", NOW))), kept);
+        assertTrue(HaNotices.pausedFromJson("not json").isEmpty());
     }
 
     @Test

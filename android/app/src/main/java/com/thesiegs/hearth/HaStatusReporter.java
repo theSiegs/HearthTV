@@ -56,8 +56,10 @@ final class HaStatusReporter {
     /**
      * The features this TV declares in its status (the integration's const.CAPS). Not "commands.play": this TV doesn't
      * run the document's commands yet, so hearth.play_on_tv is refused for it instead of expiring unanswered.
+     * "notices.v2": a kid's notices in that kid's profile, answer buttons and pause (HaNotices).
      */
-    static final List<String> CAPS = java.util.Arrays.asList("events", "notices", "bluetooth_proxy");
+    static final List<String> CAPS = java.util.Arrays.asList("events", "notices", "bluetooth_proxy",
+            HaNotices.CAP_V2);
 
     private final Context mContext;
     private final Handler mHandler = new Handler(Looper.getMainLooper());

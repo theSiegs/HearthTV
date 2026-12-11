@@ -226,6 +226,20 @@ integration drops the question at once. Until an adult answers Unpair the TV sta
 last word, as below. The question and when to ask next last across restarts. In a kids profile it isn't listed, doesn't
 pop up and can't be answered.
 
+**Notices** (cap `notices`, and `notices.v2` for hearth.notify v2) come in the integration's answers and go in the
+Bell, popping up unless they are only "info". An adult's show in that adult's profile (or every adult's); their
+buttons ask for the Parent PIN or a parent's phone, and the integration runs them. With `notices.v2`:
+
+- A notice for a kid shows only in that kid's profile, with only its **answer buttons** (a button that would run
+  something never shows in a kids profile).
+- An answer button needs no PIN and runs nothing: the TV posts `{key, action, answer: true}` and the integration notes
+  who in front of the TV chose it. Answered, or gone there, the notice goes from every TV.
+- A notice with `pause` pauses what's playing once when it shows in that kid's profile (through Hearth TV's agent
+  there); while the agent can't be reached, the pause waits until it can.
+
+The contract is Hearth's [hearth-tv.md](https://github.com/theSiegs/Hearth/blob/master/docs/contracts/hearth-tv.md),
+"Notices v2".
+
 **While Home Assistant can't be reached** the TV keeps its last word. After 10 minutes it counts each group's minutes
 down itself, by its own time in front and the household's other TVs'. A new day starts from the minutes Home Assistant
 named for tomorrow; a later day like tomorrow (both weekdays, or both weekend days) gets the same, one like the day of

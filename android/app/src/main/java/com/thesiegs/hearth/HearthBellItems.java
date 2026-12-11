@@ -203,8 +203,11 @@ final class HearthBellItems {
                 @SuppressWarnings("unchecked")
                 List<Map<String, Object>> actions = (List<Map<String, Object>>) item.get("actions");
                 for (int i = 0; i < n.actions.size(); i++) actions.add(action(i, n.actions.get(i).title));
-                // They act on the home: the Bell opens its options on Dismiss, as the pop-up's card on Close
-                item.put("carefulActions", !n.actions.isEmpty());
+                // They act on the home: the Bell opens its options on Dismiss, as the pop-up's card on Close. Answer
+                // buttons (notices v2) run nothing: plain buttons
+                boolean careful = false;
+                for (HouseholdNotices.Action a : n.actions) careful |= !a.answer;
+                item.put("carefulActions", careful);
             }
             list.add(item);
         }
