@@ -1,6 +1,7 @@
-# Hearth TV remote API, version 1 (contract)
+# Hearth TV remote API, versions 1 and 2 (contract)
 
-> **Contract, not built yet.** Agreed with Glint (the phone launcher) on 2026-11-07. Glint mirrors it in its own
+> **Contract.** Built on Hearth TV: version 1 and the first part of version 2 (`RemoteSession.VERSION` is 2; what is
+> and isn't built is under "As built on Hearth TV" below). Agreed with Glint (the phone launcher) on 2026-11-07. Glint mirrors it in its own
 > design notes. A change to anything here is a change to the contract: bump `v` and tell the Glint side.
 
 ## What it is for
@@ -522,7 +523,7 @@ cellular or another network, nothing at all. Roles are read only at these moment
   a kids profile, `launch` from the background service in an adult profile, and the volume over HDMI-CEC to a soundbar
   (`volumeSettable`).
 
-### v2 (first part, on branch `feature/tv-remote-api-2`)
+### v2 (first part)
 
 Built on the TV, per the contract above:
 

@@ -22,7 +22,7 @@ disagree about something Hearth TV owns, this page wins.
 | Content provider `com.thesiegs.hearth.profile`, contract **10**: `/active`, `/wallpaper`, calls `verify_parent_pin`, `report_playing`, `report_started`, `report_kid_blocks`. Answers only `com.thesiegs.hearthtube` signed with Hearth TV's release certificate | HearthTube | [provider-contract.md](../provider-contract.md), [wallpaper-sync.md](../wallpaper-sync.md) |
 | Intent `com.thesiegs.hearth.action.TIME_UP` (bring up Hearth TV's time's up card) | HearthTube | [provider-contract.md](../provider-contract.md#asking-for-hearth-tvs-times-up-card-an-intent) |
 | Pop-ups on port **7676** ("Notifications for Android TV / Fire TV" protocol), home network only | Home Assistant automations; Hearth (server) | [home-assistant.md](../home-assistant.md#notifications) |
-| Remote API, version 1: session port **7677** (mDNS `_hearth-tv._tcp`), pairing port **7678** | Phones on the home network (Glint) | [tv-remote-api.md](../tv-remote-api.md) |
+| Remote API, versions 1 and 2 (v2's first part built): session port **7677** (mDNS `_hearth-tv._tcp`), pairing port **7678** | Phones on the home network (Glint) | [tv-remote-api.md](../tv-remote-api.md) |
 | TV-to-TV sync, mDNS `_hearth-sync._tcp` | Other Hearth TVs in the household | [household-sync.md](../household-sync.md) |
 | ESPHome Bluetooth proxy, port **6053** (off by default) | Home Assistant's ESPHome integration | [home-assistant.md](../home-assistant.md#share-bluetooth-with-home-assistant) |
 | TTS engine "Hearth voice" (`android.intent.action.TTS_SERVICE`), passing speech on to Google's voice | Android on the TV | AndroidManifest.xml |
@@ -57,6 +57,6 @@ Hearth TV shares a signing certificate with HearthTube; the provider and `/wallp
 ## Versions
 
 - Android: minSdk 28 (Android TV 9+), targetSdk 35, compileSdk 36.
-- Provider contract 10. Remote API 1. Hearth device API contract 3.
+- Provider contract 10. Remote API 2 (first part; version 1 phones still work). Hearth device API contract 3.
 - Home Assistant: no minimum of its own (Hearth TV is not a Home Assistant integration); it needs a Hearth
   integration that speaks contract 3.

@@ -58,7 +58,7 @@ shows what's off). Reinstalling or force-stopping Hearth TV switches its accessi
 | `lib/l10n/` | Strings (English only: `app_en.arb`) |
 | `android/.../LauncherAccessibilityService.java` | Home Button Fix, profile tracking, screen time, remote remaps, idle sleep |
 | `android/.../ProfilePairing*.java`, `PinRecipe*.java`, `DataPinRecipe.java` | Profile Pairing and PIN entry for streaming apps (recipes: `android/app/src/main/assets/pin-recipes.json`) |
-| `android/.../Ha*.java` | Home Assistant notifications server, panel, status webhook, phone setup |
+| `android/.../Ha*.java` | Home Assistant: pairing and status with the Hearth integration, the notifications server, the panel, phone setup |
 | `android/.../ProfileUsers.java`, `GoogleTvAccount.java`, `AppWatchers.java`, `Agent*.java`, `KidsProfiles.java`, `ProfileAppAccess.java` | Google TV profiles: kids' as Android users, adults' as accounts in the owner's user (whose is on, from Google TV's home); whose Continue Watching entry is; Hearth TV on the kids profiles |
 | `android/.../ProfileProvider.java` | The provider HearthTube reads ([contract](provider-contract.md)) |
 | `android/.../Household*.java` | Household sync: TV keys, the member list, exchanges, joining, notices ([design](household-sync.md)) |
