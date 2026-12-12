@@ -19,6 +19,12 @@ import java.util.concurrent.TimeUnit
  * when to scan: only while at least one client wants advertisements.
  *
  * @param psk the 32-byte Noise key, or null for a plaintext API (ESPHome without `encryption:`).
+ * @param pingAfterQuietMs a ready client that has sent nothing for this long gets a PING_REQUEST, as an
+ *   ESPHome device does (`KEEPALIVE_TIMEOUT_MS`, 60 s). A busy proxy streaming advertisements may never be
+ *   pinged by HA (aioesphomeapi pings only when it hasn't heard from the device), so the proxy asks itself.
+ * @param pingReplyWindowMs after that ping, how long the client has to send anything (a PING_RESPONSE or
+ *   any other message) before it's closed. 90 s, so a client is dropped 150 s after its last byte, like
+ *   ESPHome's `KEEPALIVE_DISCONNECT_TIMEOUT` (2.5 x 60 s).
  */
 class ProxyServer(
     private val identity: ProxyIdentity,
@@ -26,7 +32,8 @@ class ProxyServer(
     private val port: Int = DEFAULT_PORT,
     private val listener: Listener,
     private val maxClients: Int = 4,
-    private val idleTimeoutMs: Int = 150_000,
+    private val pingAfterQuietMs: Int = 60_000,
+    private val pingReplyWindowMs: Int = 90_000,
     private val log: (String) -> Unit = {},
 ) {
     interface Listener {
@@ -163,18 +170,34 @@ class ProxyServer(
             Thread({ writeLoop() }, "esphome-proxy-write-$peer").apply { isDaemon = true; start() }
         }
 
+        /**
+         * Reads until the client leaves. The read timeout is the keepalive, with no extra thread: before
+         * the handshake it is [HANDSHAKE_MS]; after it, a quiet client gets one ping after
+         * [pingAfterQuietMs] and is closed if nothing at all arrives in the next [pingReplyWindowMs].
+         * Any inbound byte counts as alive and restarts the quiet interval.
+         */
         private fun readLoop() {
             val buf = ByteArray(4096)
+            var pinged = false
             try {
                 val input = socket.getInputStream()
                 while (!closing) {
-                    val n = input.read(buf)
+                    val n = try {
+                        input.read(buf)
+                    } catch (e: SocketTimeoutException) {
+                        // A read timeout leaves the socket usable (java.net.Socket.setSoTimeout).
+                        if (!readyOnce) { log("$peer handshake timed out, closing"); break }
+                        if (pinged) { log("$peer no answer to ping, closing"); break }
+                        if (!sendPing()) break
+                        pinged = true
+                        socket.soTimeout = pingReplyWindowMs
+                        continue
+                    }
                     if (n < 0) break
+                    if (pinged) { pinged = false; socket.soTimeout = pingAfterQuietMs }
                     if (!handle(codec.receive(buf, 0, n))) break
-                    if (!readyOnce && codec.ready) { readyOnce = true; socket.soTimeout = idleTimeoutMs }
+                    if (!readyOnce && codec.ready) { readyOnce = true; socket.soTimeout = pingAfterQuietMs }
                 }
-            } catch (e: SocketTimeoutException) {
-                log("$peer idle, closing")
             } catch (e: IOException) {
                 // closed by peer or by stop()
             } catch (e: ProtocolException) {
@@ -207,6 +230,13 @@ class ProxyServer(
             val m = session.advertisements(batch) ?: return@synchronized
             // A client that stopped reading loses advertisements rather than growing memory.
             if (out.size < MAX_QUEUED) out.put(codec.encode(m))
+        }
+
+        /** Queues a PING_REQUEST; encoded under the same lock as every other send (the Noise counter). */
+        private fun sendPing(): Boolean = synchronized(this) {
+            if (closing) return@synchronized false
+            out.put(codec.encode(ApiMessage(MessageType.PING_REQUEST)))
+            true
         }
 
         fun sendScannerState(state: ScannerState) = synchronized(this) {

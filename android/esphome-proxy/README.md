@@ -7,6 +7,9 @@ The ESPHome Bluetooth proxy that "Share Bluetooth with Home Assistant" runs (`Bt
 - Branch: `glint/panelstart`, at `38a1f3840713dc6dc9e22e40fabea0661edab4a8`
 - Last change to `esphome-proxy/` there: `30fc2d6f5319a8262c98bd915f03457f15c15824`
 - Design: `docs/design/esphome-proxy.md` on that branch
+- `core/` `ProxyServer.kt` and `ProxyServerTest.kt` since taken from Glint `f416fbe98` (main): a quiet Home Assistant
+  client gets a ping after 60 s (`pingAfterQuietMs`) and 90 s to answer (`pingReplyWindowMs`), instead of being
+  dropped after 150 s of silence (`idleTimeoutMs`, gone). The rest of `core/` is unchanged by that commit.
 
 `core/` (`:esphome-proxy-core`, plain JVM, with its tests) and `android/` (`:esphome-proxy-android`) are Glint's
 sources unchanged, except:
