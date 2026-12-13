@@ -180,5 +180,5 @@ dependencies {
     // Plain-Java unit tests (src/test): the PIN entry state machine
     testImplementation "junit:junit:4.13.2"
     // The real org.json for unit tests (android.jar's is a stub that returns defaults)
-    testImplementation "org.json:json:20231013"
+    testImplementation "org.json:json:20260814"
 }
