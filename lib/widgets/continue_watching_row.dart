@@ -26,10 +26,18 @@ const int _seeAllMinPrograms = 3;
 class ContinueWatchingRow extends StatefulWidget {
   final bool isFirstSection;
 
+  /// Only this app's titles, named "Recently in …" (the focused favourite's row above the dock); null for every app.
+  final String? packageName;
+
   const ContinueWatchingRow({
     super.key,
     this.isFirstSection = true,
+    this.packageName,
   });
+
+  /// The titles a favourite's row shows: the app's own among the row's ([WatchNextService.maxPerApp] at most).
+  static List<WatchNextProgram> forApp(List<WatchNextProgram> visible, String packageName) =>
+      visible.where((p) => p.packageName == packageName).toList();
 
   @override
   State<ContinueWatchingRow> createState() => _ContinueWatchingRowState();
@@ -79,6 +87,8 @@ class _ContinueWatchingRowState extends State<ContinueWatchingRow> {
         }
 
         List<WatchNextProgram> programs = watchNextService.visiblePrograms(settingsService, appsService);
+        final String? packageName = widget.packageName;
+        if (packageName != null) programs = ContinueWatchingRow.forApp(programs, packageName);
 
         // "See all" shows every one, beyond the row's limit
         final allPrograms = programs;
@@ -92,7 +102,8 @@ class _ContinueWatchingRowState extends State<ContinueWatchingRow> {
         }
 
         // "See all" only once the row has a few cards; with one or two it adds nothing
-        final bool showSeeAll = programs.length >= _seeAllMinPrograms;
+        // (A favourite's row holds its few titles, all shown: no See all)
+        final bool showSeeAll = packageName == null && programs.length >= _seeAllMinPrograms;
 
         final double cardHeight = settingsService.continueWatchingCardHeight.toDouble();
         final double rowHeight = cardHeight + 36.0;
@@ -124,7 +135,14 @@ class _ContinueWatchingRowState extends State<ContinueWatchingRow> {
                                 padding: const EdgeInsetsDirectional.only(start: 0, bottom: 4),
                                 child: TitlePill(
                                   child: Text(
-                                    AppLocalizations.of(context)!.continueWatching.toUpperCase(),
+                                    (packageName == null
+                                            ? localizations.continueWatching
+                                            : localizations.cwRowRecentlyIn(appsService.applications
+                                                    .where((a) => a.packageName == packageName)
+                                                    .firstOrNull
+                                                    ?.name ??
+                                                ""))
+                                        .toUpperCase(),
                                     style: Theme.of(context).textTheme.labelLarge!.copyWith(
                                         color: Colors.white, letterSpacing: 1.0, shadows: TitlePill.textShadow),
                                   ),

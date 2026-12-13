@@ -934,6 +934,12 @@ abstract class AppLocalizations {
   /// **'Continue Watching'**
   String get continueWatching;
 
+  /// Heading of the row above the dock that shows the focused favourite app's own Continue Watching titles
+  ///
+  /// In en, this message translates to:
+  /// **'Recently in {app}'**
+  String cwRowRecentlyIn(String app);
+
   /// No description provided for @showContinueWatchingOnHome.
   ///
   /// In en, this message translates to:

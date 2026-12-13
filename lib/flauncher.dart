@@ -16,6 +16,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import 'dart:async';
+
+import 'package:flauncher/providers/held_apps.dart';
 import 'package:flauncher/providers/home_forecast.dart';
 import 'package:flauncher/providers/home_agenda.dart';
 import 'package:flauncher/providers/home_data_usage.dart';
@@ -52,6 +55,7 @@ import 'package:flauncher/widgets/ha_panel/ha_panel_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:flauncher/widgets/app_card.dart';
 import 'package:flauncher/widgets/continue_watching_row.dart';
 import 'package:flauncher/providers/watch_next_service.dart';
 import 'package:flauncher/providers/settings_service.dart';
@@ -98,6 +102,20 @@ class _FLauncherState extends State<FLauncher> {
 
   /// Continue Watching has something to show (set as the home builds).
   bool _recentsAvailable = false;
+
+  /// The focused favourite's own recently-played row, above the dock (design §3). Landing leaves the wallpaper open:
+  /// the row only follows the dock's selection after the first Left or Right there ([_followArmed]), and shows once
+  /// the selection has rested on a favourite for [_followDelay]. Up goes into it; Down comes back to that favourite.
+  bool _followArmed = false;
+  String? _focusedFavourite;
+  String? _followPackage;
+  Timer? _followTimer;
+  bool _inFollowRow = false;
+  static const Duration _followDelay = Duration(milliseconds: 400);
+  final FocusNode _followRowFocusNode = FocusNode(canRequestFocus: false, skipTraversal: true);
+
+  /// The followed favourite's row has titles (set as the home builds).
+  bool _followAvailable = false;
 
   /// A search's results are in the dock's spot (Continue Watching's place), as Continue Watching takes it.
   bool _showingSearch = false;
@@ -203,6 +221,8 @@ class _FLauncherState extends State<FLauncher> {
       _lastProfile = key;
       _landingProfile = key;
       if (_showingRecents) setState(() => _showingRecents = false);
+      // Another person: the wallpaper open again, no favourite's row until they move along the dock
+      _resetFollow();
       // Continue Watching is this profile's from now on, not the last one's
       context.read<WatchNextService?>()?.profileChanged(key);
       // Another profile, another person: their search isn't this one's
@@ -229,6 +249,7 @@ class _FLauncherState extends State<FLauncher> {
   void _landOnHome() {
     // Not while another page is open over the home (search, settings): it keeps its focus
     if (!mounted || _searchTyping || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _resetFollow();
     (_firstFocusable(_dockFocusNode) ?? _topLeftFocusable(_appsGridFocusNode) ?? _topLeftFocusable(_belowDockFocusNode))
         ?.requestFocus();
   }
@@ -492,6 +513,8 @@ class _FLauncherState extends State<FLauncher> {
     _firstScreenFocusNode.dispose();
     _belowDockFocusNode.dispose();
     _dockFocusNode.dispose();
+    _followTimer?.cancel();
+    _followRowFocusNode.dispose();
     _recentsFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -501,10 +524,103 @@ class _FLauncherState extends State<FLauncher> {
     if (_dockFocusNode.hasFocus) {
       _lastDockFocus = FocusManager.instance.primaryFocus;
     }
+    _followDockFocus();
     _noticeSelectionGone();
     _followTopBarFocus();
     _followBelowDockFocus();
     _keepFirstScreenAtTop();
+  }
+
+  /// The dock's selection moved: once armed, the row follows the favourite after [_followDelay]. Focus leaving both
+  /// the dock and the row puts the row away.
+  void _followDockFocus() {
+    if (_dockFocusNode.hasFocus) {
+      final String? package =
+          FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<AppCard>()?.application.packageName;
+      if (package == _focusedFavourite) return;
+      _focusedFavourite = package;
+      _followTimer?.cancel();
+      if (!_followArmed) return;
+      _followTimer = Timer(_followDelay, () {
+        if (mounted && _followPackage != _focusedFavourite) setState(() => _followPackage = _focusedFavourite);
+      });
+    } else if (!_followRowFocusNode.hasFocus) {
+      _followTimer?.cancel();
+      _focusedFavourite = null;
+      if (_followPackage != null || _inFollowRow) {
+        setState(() {
+          _followPackage = null;
+          _inFollowRow = false;
+        });
+      }
+    }
+  }
+
+  /// Back to the open wallpaper: nothing follows until the next Left or Right on the dock.
+  void _resetFollow() {
+    _followTimer?.cancel();
+    _followArmed = false;
+    _focusedFavourite = null;
+    if (_followPackage != null || _inFollowRow) {
+      setState(() {
+        _followPackage = null;
+        _inFollowRow = false;
+      });
+    }
+  }
+
+  /// Up from the dock into the favourite's row (its first card); false when it has nothing to go into.
+  bool _enterFollowRow() {
+    if (_followPackage == null || !_followAvailable || _followPackage != _focusedFavourite) return false;
+    setState(() => _inFollowRow = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final target = _firstFocusable(_followRowFocusNode);
+      if (target == null) {
+        setState(() => _inFollowRow = false);
+        _focusDock();
+        return;
+      }
+      target.requestFocus();
+    });
+    return true;
+  }
+
+  /// Down from the favourite's row: back to the favourite it belongs to.
+  void _leaveFollowRow() {
+    setState(() => _inFollowRow = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusDock();
+    });
+  }
+
+  /// Keys in the favourite's row: Down goes back to the dock's favourite; anything else is the cards'.
+  KeyEventResult _followRowKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent || event.logicalKey != LogicalKeyboardKey.arrowDown) return KeyEventResult.ignored;
+    if (event is KeyDownEvent) _leaveFollowRow();
+    return KeyEventResult.handled;
+  }
+
+  /// Keys on the dock: Left and Right arm the favourite's row; Up goes into it when it has titles, else to the
+  /// search's results or Continue Watching as before.
+  KeyEventResult _dockKey(FocusNode node, KeyEvent event, {required bool searchActive, required bool recents}) {
+    final key = event.logicalKey;
+    if (event is KeyDownEvent && (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight)) {
+      if (!_followArmed) {
+        _followArmed = true;
+        // The favourite focused before this key counts too: the row follows it once the selection rests
+        _focusedFavourite = null;
+      }
+      return KeyEventResult.ignored;
+    }
+    if (key != LogicalKeyboardKey.arrowUp) return KeyEventResult.ignored;
+    if (searchActive) return _searchUpFromDock(node, event);
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (_followPackage != null && _followAvailable && _followPackage == _focusedFavourite) {
+      if (event is KeyDownEvent) _enterFollowRow();
+      return KeyEventResult.handled;
+    }
+    return recents ? _recentsUpFromDock(node, event) : KeyEventResult.ignored;
   }
 
   /// What had the selection on the home last (Settings or a panel over it leave it as it was), and whether it was one
@@ -623,6 +739,10 @@ class _FLauncherState extends State<FLauncher> {
   /// one of the sections and the card keeps the selection in it (false).
   bool _leaveRecents() {
     if (_dockFocusNode.context == null) return false;
+    if (_inFollowRow) {
+      _leaveFollowRow();
+      return true;
+    }
     if (_showingRecents) {
       _setShowingRecents(false);
     } else {
@@ -683,6 +803,7 @@ class _FLauncherState extends State<FLauncher> {
               _appBarKey.currentState?.focusTopBar();
               // Continue Watching only shows while it's being browsed; the dock comes back behind the top bar.
               if (_showingRecents) setState(() => _showingRecents = false);
+              if (_inFollowRow) setState(() => _inFollowRow = false);
               return null;
             },
           ),
@@ -863,6 +984,7 @@ class _FLauncherState extends State<FLauncher> {
     final bool showOverlay = showForecast || showAgenda || showDataUsage;
     _showDetailsScrim(showRecents || showSearch || showOverlay);
     _recentsAvailable = continueWatchingActive;
+    final String? followPackage = showSearch || showOverlay ? null : _followPackage;
     final List<LauncherSection> belowDock =
         sections.where((s) => s != favorites && !(s is Category && s.applications.isEmpty)).toList();
 
@@ -950,26 +1072,64 @@ class _FLauncherState extends State<FLauncher> {
                 ),
                 ExcludeFocus(
                   excluding: showRecents || showSearch,
-                  child: Focus(
-                    focusNode: _dockFocusNode,
-                    // Up from the dock: the search's results while there's a search, else Continue Watching
-                    onKeyEvent: (search?.active ?? false)
-                        ? _searchUpFromDock
-                        : (continueWatchingActive ? _recentsUpFromDock : null),
-                    child: _swapAnimation(
-                      visible: !showRecents && !showSearch && !_topBarFocused,
-                      // Slide fully off-screen without fading: a fade would freeze the frosted backdrop's
-                      // off-screen sample.
-                      hiddenOffset: const Offset(0, 1.6),
-                      fade: false,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 8, bottom: 24),
-                        child: HomeDock(
-                          key: Key(favorites.id.toString()),
-                          category: favorites,
-                          isFirstSection: !continueWatchingActive,
+                  child: _swapAnimation(
+                    visible: !showRecents && !showSearch && !_topBarFocused,
+                    // Slide fully off-screen without fading: a fade would freeze the frosted backdrop's
+                    // off-screen sample.
+                    hiddenOffset: const Offset(0, 1.6),
+                    fade: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // The focused favourite's own titles, just above the dock
+                        ExcludeFocus(
+                          excluding: !_inFollowRow,
+                          child: Focus(
+                            focusNode: _followRowFocusNode,
+                            onKeyEvent: _followRowKey,
+                            child: Builder(builder: (context) {
+                              final watchNext = context.watch<WatchNextService>();
+                              final settings = context.watch<SettingsService>();
+                              _followAvailable = followPackage != null &&
+                                  settings.showContinueWatching &&
+                                  watchNext.hasPermission &&
+                                  ContinueWatchingRow.forApp(
+                                          watchNext.visiblePrograms(settings, context.watch<AppsService>()),
+                                          followPackage)
+                                      .isNotEmpty;
+                              // A kid's held favourite: its row shows dimmed, as the app's card does
+                              final bool held = followPackage != null &&
+                                  context.select<HeldApps?, bool>((h) => h?.holdOf(followPackage) != null);
+                              return AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 250),
+                                child: _followAvailable
+                                    ? Opacity(
+                                        key: ValueKey("follow_$followPackage"),
+                                        opacity: held ? 0.45 : 1,
+                                        child: ContinueWatchingRow(
+                                            key: const Key("home_app_recents"), packageName: followPackage),
+                                      )
+                                    : const SizedBox(key: ValueKey("follow_none"), width: double.infinity),
+                              );
+                            }),
+                          ),
                         ),
-                      ),
+                        Focus(
+                          focusNode: _dockFocusNode,
+                          // Up from the dock: the favourite's row, the search's results, else Continue Watching
+                          onKeyEvent: (node, event) => _dockKey(node, event,
+                              searchActive: search?.active ?? false, recents: continueWatchingActive),
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 8, bottom: 24),
+                            child: HomeDock(
+                              key: Key(favorites.id.toString()),
+                              category: favorites,
+                              // (A favourite's row needs titles, so Continue Watching is active whenever it is)
+                              isFirstSection: !continueWatchingActive,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

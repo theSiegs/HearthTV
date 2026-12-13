@@ -531,6 +531,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get continueWatching => 'Continue Watching';
 
   @override
+  String cwRowRecentlyIn(String app) {
+    return 'Recently in $app';
+  }
+
+  @override
   String get showContinueWatchingOnHome => 'Show Continue Watching on Home';
 
   @override

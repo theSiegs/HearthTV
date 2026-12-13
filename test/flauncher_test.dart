@@ -256,6 +256,89 @@ void main() {
     expect(recentsOpacity(), 0);
   });
 
+  testWidgets("The focused favourite's own titles follow it above the dock once Left or Right is pressed",
+      (tester) async {
+    final appsService = mkAppService();
+    final appA = fakeApp(packageName: "com.example.a", name: "App A");
+    final appB = fakeApp(packageName: "com.example.b", name: "App B");
+    final appC = fakeApp(packageName: "com.example.c", name: "App C");
+    when(appsService.applications).thenReturn([appA, appB, appC]);
+    final favoritesCategory = fakeCategory(name: "Favorites", order: 0, type: CategoryType.row);
+    favoritesCategory.applications.addAll([appA, appB]);
+    when(appsService.launcherSections).thenReturn([favoritesCategory]);
+    final settingsService = mkSettingsService();
+    when(settingsService.dockEnabled).thenReturn(true);
+    when(settingsService.showContinueWatching).thenReturn(true);
+    when(settingsService.hiddenWatchNextProgramIds).thenReturn([]);
+    when(settingsService.hiddenWatchNextPackages).thenReturn([]);
+    when(settingsService.continueWatchingMaxItems).thenReturn(10);
+    when(settingsService.continueWatchingCardHeight).thenReturn(135);
+    when(settingsService.continueWatchingShowProgress).thenReturn(true);
+    when(settingsService.continueWatchingShowDescription).thenReturn(true);
+    final watchNextService = mkWatchNextService();
+    when(watchNextService.hasPermission).thenReturn(true);
+    WatchNextProgram program(int id, String packageName, String title) => WatchNextProgram(
+          id: id, packageName: packageName, title: title, description: "", watchNextType: 0,
+          lastEngagementTime: 0, playbackPosition: 50, duration: 100, intentUri: "intent://x", posterArtUri: "",
+        );
+    when(watchNextService.programs).thenReturn([
+      program(1, "com.example.a", "A One"),
+      program(2, "com.example.c", "C One"),
+      program(3, "com.example.a", "A Two"),
+    ]);
+
+    await _pumpWidgetWithProviders(tester, mkWallpaperService(), appsService, settingsService,
+        watchNextService: watchNextService);
+    final followRow = find.byKey(const Key("home_app_recents"));
+    bool inFollowRow() =>
+        FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<ContinueWatchingRow>()?.packageName ==
+        "com.example.a";
+
+    // Landing leaves the wallpaper open, however long the selection rests
+    expect(isDockAppFocused(tester, "com.example.a"), isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(followRow, findsNothing);
+
+    // Right: B has no titles, so nothing shows; Left: A's own titles, after the selection rests
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(isDockAppFocused(tester, "com.example.b"), isTrue);
+    expect(followRow, findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(followRow, findsNothing);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(followRow, findsOneWidget);
+    expect(find.descendant(of: followRow, matching: find.text("RECENTLY IN APP A")), findsOneWidget);
+    expect(find.descendant(of: followRow, matching: find.byType(WatchNextCard)), findsNWidgets(2));
+    expect(find.descendant(of: followRow, matching: find.text("C One")), findsNothing);
+    // The dock stays where it is, under the row
+    expect(isDockAppFocused(tester, "com.example.a"), isTrue);
+
+    // Up goes into the row; Down comes back to the same favourite
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(inFollowRow(), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(isDockAppFocused(tester, "com.example.a"), isTrue);
+    expect(followRow, findsOneWidget);
+
+    // From B (no titles of its own), Up brings today's Continue Watching of every app, as before
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(followRow, findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    final mixed = FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<ContinueWatchingRow>();
+    expect(mixed, isNotNull);
+    expect(mixed!.packageName, isNull);
+  });
+
   testWidgets("The first app added to Favorites keeps the selection: it lands on that app in the new dock",
       (tester) async {
     final appsService = mkAppService(LiveAppsService()) as LiveAppsService;

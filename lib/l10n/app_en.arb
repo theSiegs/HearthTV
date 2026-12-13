@@ -412,6 +412,11 @@
     "notificationBell": "Notification Bell",
     "autoHideNotificationBell": "Auto-hide Notification Bell",
     "continueWatching": "Continue Watching",
+    "cwRowRecentlyIn": "Recently in {app}",
+    "@cwRowRecentlyIn": {
+        "description": "Heading of the row above the dock that shows the focused favourite app's own Continue Watching titles",
+        "placeholders": {"app": {"type": "String", "example": "Netflix"}}
+    },
     "showContinueWatchingOnHome": "Show Continue Watching on Home",
     "permissionDeniedContinueWatching": "Permission required to show Continue Watching",
     "system": "System",
