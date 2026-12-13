@@ -59,20 +59,32 @@ final class HouseholdNotices {
          * the integration (HaNotices), never a service with the panel's token.
          */
         final String id;
+        /**
+         * A Hearth integration notice's answer button (hearth.notify v2, cap notices.v2): pressing it runs nothing and
+         * needs no Parent PIN or phone; it tells the integration which answer was chosen (HaNotices.answerBody).
+         */
+        final boolean answer;
 
         Action(String title, String service, String data) {
             this.title = title;
             this.service = service;
             this.data = data;
             this.id = null;
+            this.answer = false;
         }
 
         /** A Hearth integration notice's button. */
         Action(String id, String title) {
+            this(id, title, false);
+        }
+
+        /** A Hearth integration notice's button; {@code answer}: an answer button. */
+        Action(String id, String title, boolean answer) {
             this.title = title;
             this.service = null;
             this.data = "{}";
             this.id = id;
+            this.answer = answer;
         }
 
         JSONObject dataObject() {
@@ -137,6 +149,8 @@ final class HouseholdNotices {
         final String key;
         /** A Hearth integration notice's urgency ("info", "notice", "urgent"); "" for any other. */
         final String urgency;
+        /** A Hearth integration notice that pauses what's playing, once, when it shows in a kid's profile. */
+        final boolean pause;
 
         Notice(String item, String person, String from, String title, String text, long at, long until, String writer,
                 String joiner, String askedTv, String askedName) {
@@ -164,6 +178,14 @@ final class HouseholdNotices {
         Notice(String item, String person, String from, String title, String text, long at, long until, String writer,
                 String joiner, String askedTv, String askedName, String code, boolean offersHa, List<Action> actions,
                 String key, String urgency) {
+            this(item, person, from, title, text, at, until, writer, joiner, askedTv, askedName, code, offersHa, actions,
+                    key, urgency, false);
+        }
+
+        Notice(String item, String person, String from, String title, String text, long at, long until, String writer,
+                String joiner, String askedTv, String askedName, String code, boolean offersHa, List<Action> actions,
+                String key, String urgency, boolean pause) {
+            this.pause = pause;
             this.key = key;
             this.urgency = urgency == null ? "" : urgency;
             this.code = code == null ? "" : code;
@@ -189,6 +211,15 @@ final class HouseholdNotices {
         /** Whether this is a Hearth integration notice (its buttons ask the integration). */
         boolean fromIntegration() {
             return key != null;
+        }
+
+        /** As a kids profile sees it: only its answer buttons (a kid never gets a button that runs something). */
+        Notice answersOnly() {
+            List<Action> answers = new ArrayList<>();
+            for (Action a : actions) if (a.answer) answers.add(a);
+            if (answers.size() == actions.size()) return this;
+            return new Notice(item, person, from, title, text, at, until, writer, joiner, askedTv, askedName, code,
+                    offersHa, Collections.unmodifiableList(answers), key, urgency, pause);
         }
     }
 
@@ -539,7 +570,7 @@ final class HouseholdNotices {
                 if (HaNotices.validKey(key)) {
                     // The Hearth integration's: its buttons are only ever pressed by asking it, never a service
                     return new Notice(e.item, e.profile, from, title, text, at, until, e.tv, null, null, null, "",
-                            false, HaNotices.actionsIn(o), key, HaNotices.urgencyIn(o));
+                            false, HaNotices.actionsIn(o), key, HaNotices.urgencyIn(o), HaNotices.pauseIn(o));
                 }
                 return new Notice(e.item, e.profile, from, title, text, at, until, e.tv, null, null, null,
                         actionsIn(o));
@@ -561,7 +592,8 @@ final class HouseholdNotices {
 
     /**
      * What the Bell shows the profile on screen ({@code person}, its person id; {@code kids}: a kids profile), newest
-     * first: notifications for that person, and while an adult is on, those for every adult. Not ones gone past their
+     * first: notifications for that person, and while an adult is on, those for every adult. In a kids profile the
+     * Hearth integration's notices for that kid show with their answer buttons only (hearth.notify v2). Not ones gone past their
      * time, nor a join request this TV holds itself ({@code ownTv}: its own Bell item answers it) or one already
      * answered from a TV, nor a Home Assistant one whose button was pressed (it is being run, and goes everywhere).
      */
@@ -570,8 +602,8 @@ final class HouseholdNotices {
         for (HouseholdEntry e : entries) {
             Notice n = parse(e);
             if (n == null || nowMs >= n.until) continue;
-            // The Hearth integration's are for adults only, whoever they name
-            if (kids && n.fromIntegration()) continue;
+            // The Hearth integration's, in a kids profile: only that kid's own (below), and only their answer buttons
+            if (kids && n.fromIntegration()) n = n.answersOnly();
             if (ALL_ADULTS.equals(n.person)) {
                 if (kids) continue;
             } else if (person == null || person.isEmpty() || !n.person.equals(person)) {

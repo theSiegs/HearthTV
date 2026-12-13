@@ -578,6 +578,21 @@ final class HaIntegration {
     }
 
     /**
+     * Presses answer button {@code actionId} of the integration's notice {@code key} (blocking; notices v2): no PIN,
+     * nothing runs, the integration notes who in front of the TV chose it. Whether the press is over (answered, or the
+     * notice gone there: HaNotices.answerSettled); false leaves the notice for another press.
+     */
+    static boolean answerNotice(Context context, String key, String actionId) {
+        String base = HaConfig.baseUrl(context);
+        String secret = secret(context);
+        if (base == null || secret == null) return false;
+        Answer answer = request(base + "/api/hearth/device/" + deviceId(context) + "/notice", "POST",
+                HaNotices.answerBody(key, actionId), null, secret, 3_000, 8_000);
+        Log.i(TAG, "A notice's answer button: " + answer.code);
+        return HaNotices.answerSettled(answer.code);
+    }
+
+    /**
      * A phone approval the integration asks for this TV (its switch_approval.py): the request's id and status
      * (pending, allowed, denied, expired, withdrawn), or why there's none: unsupported (an integration without it),
      * gone (no such request any more), not_paired, unreachable, or the integration's own error (no_person, not_adult,

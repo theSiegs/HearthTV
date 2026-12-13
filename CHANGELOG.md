@@ -3,6 +3,12 @@
 > **Draft.** Hearth is in early development and this document is a draft: features, settings and
 > setup steps may change or be incomplete.
 
+## Unreleased
+
+### TV
+
+- **Messages for a kid on the TV.** With Hearth's integration (hearth.notify v2), a message for a kid shows in that kid's profile, in the Bell and as a pop-up, as an adult's does in theirs. Its buttons are answers only ("Coming", "5 more minutes"): pressing one needs no Parent PIN, runs nothing and tells Home Assistant which answer was chosen, and the message goes. A button that would run something never shows in a kids profile. A parent's message that asks to pause what's playing pauses it once, when the message shows in that kid's profile. An adult's notices can have answer buttons too, pressed the same way; their other buttons still ask for the Parent PIN or a parent's phone. The TV declares `notices.v2` for this; an older Home Assistant sends what it did before.
+
 ## 2026.12.06
 
 ### TV
