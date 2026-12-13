@@ -40,7 +40,7 @@ void main() {
     when(mockWeatherService.weatherData).thenReturn(testWeatherWithWarning);
   });
 
-  Widget createWidgetUnderTest({Locale? locale}) {
+  Widget createWidgetUnderTest({Locale? locale, bool compact = false}) {
     return MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -51,7 +51,7 @@ void main() {
             ChangeNotifierProvider<SettingsService>.value(value: mockSettingsService),
             ChangeNotifierProvider<WeatherService>.value(value: mockWeatherService),
           ],
-          child: const WeatherStatusBarWidget(),
+          child: WeatherStatusBarWidget(compact: compact),
         ),
       ),
     );
@@ -104,5 +104,12 @@ void main() {
     expect(border.top.width, 1.0);
   });
 
+  testWidgets('compact (a kid\'s time pill shows): just the temperature, no warning', (tester) async {
+    when(mockSettingsService.showWeatherWarnings).thenReturn(true);
 
+    await tester.pumpWidget(createWidgetUnderTest(compact: true));
+
+    expect(find.text('27°C'), findsOneWidget);
+    expect(find.textContaining('Rain'), findsNothing);
+  });
 }

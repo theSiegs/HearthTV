@@ -20,6 +20,36 @@ void main() {
       "${at.hour < 12 ? "AM" : "PM"}";
   int ms(DateTime t) => t.millisecondsSinceEpoch;
 
+  group("the pill's line: what holds the kid comes before the minutes", () {
+    const time = HaTimeView(text: "1 h 10 min left today", todayLeft: 70);
+    final until = DateTime(2026, 12, 13, 7, 0);
+
+    test("bedtime, not the minutes left", () {
+      final line = pillLine(l10n, HaLockState(paired: true, kids: true, lockKind: HaLockKind.bedtime, lockUntil: until,
+          time: time), clock)!;
+      expect(line.text, "Bedtime until 7:00 AM");
+      expect(line.icon, Icons.nightlight_round);
+      expect(pillLine(l10n, const HaLockState(paired: true, kids: true, lockKind: HaLockKind.bedtime, time: time), clock)!
+          .text, "Bedtime");
+    });
+
+    test("school time, a lock, and a pause (which comes first)", () {
+      expect(pillLine(l10n, const HaLockState(lockKind: HaLockKind.schoolTime, time: time), clock)!.text, "School time");
+      expect(pillLine(l10n, const HaLockState(lockKind: HaLockKind.other, time: time), clock)!.text, "Locked");
+      expect(
+          pillLine(l10n, HaLockState(paused: true, pauseUntil: until, lockKind: HaLockKind.bedtime, time: time), clock)!
+              .text,
+          "Paused until 7:00 AM");
+    });
+
+    test("nothing holding: today's time, as before", () {
+      final line = pillLine(l10n, const HaLockState(paired: true, kids: true, time: time), clock)!;
+      expect(line.text, "1 h 10 min left today");
+      expect(line.icon, Icons.hourglass_bottom);
+      expect(pillLine(l10n, const HaLockState(paired: true, kids: true), clock), isNull);
+    });
+  });
+
   group("today's line", () {
     test("Home Assistant's own words come first", () {
       expect(timeLeftLine(l10n, const HaTimeView(text: "1 h 10 min left today", todayLeft: 5), clock),
@@ -159,6 +189,25 @@ void main() {
       state = {"paired": true, "kids": true};
       await pump(tester);
       expect(find.byKey(const Key("statusbar_time_left")), findsNothing);
+    });
+
+    testWidgets("at bedtime the pill says bedtime, never the minutes, and no plus", (tester) async {
+      state = {
+        "paired": true,
+        "kids": true,
+        "lock": {"kind": "bedtime", "until": ms(DateTime(2026, 12, 13, 7, 0))},
+        "time": {"text": "1 h 10 min left today", "todayLeft": 70, "bonus": 60, "bonusLeft": 40},
+      };
+      await pump(tester);
+      expect(find.text("Bedtime until 7:00 AM"), findsOneWidget);
+      expect(find.textContaining("left today"), findsNothing);
+      expect(find.byKey(const Key("time_left_extra")), findsNothing);
+    });
+
+    testWidgets("a bedtime shows even without today's time", (tester) async {
+      state = {"paired": true, "kids": true, "lock": {"kind": "bedtime"}};
+      await pump(tester);
+      expect(find.text("Bedtime"), findsOneWidget);
     });
 
     testWidgets("no extra time: no plus", (tester) async {

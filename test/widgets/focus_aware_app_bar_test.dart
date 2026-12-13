@@ -1,4 +1,7 @@
+import 'package:flauncher/flauncher_channel.dart';
+import 'package:flauncher/l10n/app_localizations.dart';
 import 'package:flauncher/providers/weather_service.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flauncher/widgets/focus_aware_app_bar.dart';
@@ -195,5 +198,51 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.notifications_active), findsOneWidget);
+  });
+
+  testWidgets("a kid's time pill: the date makes room (the clock stays), and comes back without it", (tester) async {
+    const channel = MethodChannel('me.efesser.flauncher/method');
+    Map<String, Object?>? state = {
+      "paired": true,
+      "kids": true,
+      "lock": {"kind": "bedtime"},
+    };
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == "getHaLockState") return state;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    when(mockSettingsService.accentColor).thenReturn(Colors.orange);
+    // The TV's screen: 1920 × 1080 at 2 px per dp
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    Future<void> pump() async {
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<FLauncherChannel>.value(value: FLauncherChannel()),
+          ChangeNotifierProvider<SettingsService>.value(value: mockSettingsService),
+          ChangeNotifierProvider<TvInputsService>.value(value: mockTvInputsService),
+          ChangeNotifierProvider<NotificationsService>.value(value: mockNotificationsService),
+          ChangeNotifierProvider<WeatherService>.value(value: mockWeatherService),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(key: UniqueKey(), appBar: FocusAwareAppBar(), body: Container()),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    await pump();
+    expect(find.text("Bedtime"), findsOneWidget);
+    expect(find.byKey(const Key('statusbar_date')), findsNothing);
+    expect(find.byKey(const Key('statusbar_clock')), findsOneWidget);
+
+    state = {"paired": true, "kids": false};
+    await pump();
+    expect(find.byKey(const Key('statusbar_time_left')), findsNothing);
+    expect(find.byKey(const Key('statusbar_date')), findsOneWidget);
   });
 }

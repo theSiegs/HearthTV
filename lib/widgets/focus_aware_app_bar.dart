@@ -50,6 +50,8 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
   final FocusNode _dateTimeFocusNode = FocusNode();
   final FocusNode _dataUsageFocusNode = FocusNode();
   final FocusNode _timeLeftFocusNode = FocusNode();
+  /// Whether a kid's time pill shows: the weather pill goes short to make room.
+  final ValueNotifier<bool> _timeLeftShowing = ValueNotifier(false);
 
   @visibleForTesting
   FocusNode get profileFocusNode => _profileFocusNode;
@@ -64,6 +66,7 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
     _dateTimeFocusNode.dispose();
     _dataUsageFocusNode.dispose();
     _timeLeftFocusNode.dispose();
+    _timeLeftShowing.dispose();
     super.dispose();
   }
 
@@ -248,6 +251,7 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
                   if (context.read<FLauncherChannel?>() case final channel?)
                     TimeLeftPill(
                       channel: channel,
+                      showing: _timeLeftShowing,
                       focusNode: _timeLeftFocusNode,
                       profile: context.read<ProfileService?>(),
                       appName: (package) {
@@ -266,7 +270,12 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
                             return Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                WeatherStatusBarWidget(focusNode: _weatherFocusNode),
+                                // Short while a kid's time pill shows, so the top bar's two sides don't meet
+                                ValueListenableBuilder<bool>(
+                                  valueListenable: _timeLeftShowing,
+                                  builder: (_, compact, _) =>
+                                      WeatherStatusBarWidget(focusNode: _weatherFocusNode, compact: compact),
+                                ),
                                 const SizedBox(width: 12),
                               ],
                             );
@@ -303,6 +312,12 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
 
                       // With calendars on the TV to show, the date and time take focus: today's events show over
                       // the home, and OK opens the coming week. Without them it's no focus stop, as before.
+                      // While a kid's time pill shows, the clock alone (the date is left out) to make room for it.
+                      return ValueListenableBuilder<bool>(
+                        valueListenable: _timeLeftShowing,
+                        builder: (context, short, _) {
+                      final bool showDate = dateTimeSettings.showDateInStatusBar &&
+                          !(short && dateTimeSettings.showTimeInStatusBar);
                       return _CalendarPill(
                         focusNode: _dateTimeFocusNode,
                         builder: (context, focused) => StatusPill(
@@ -310,13 +325,13 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (dateTimeSettings.showDateInStatusBar)
+                            if (showDate)
                               DateTimeWidget(
                                 dateTimeSettings.dateFormat,
                                 key: const Key("statusbar_date"),
                                 textStyle: textStyle,
                               ),
-                            if (dateTimeSettings.showDateInStatusBar && dateTimeSettings.showTimeInStatusBar)
+                            if (showDate && dateTimeSettings.showTimeInStatusBar)
                               const SizedBox(width: 12),
                             if (dateTimeSettings.showTimeInStatusBar)
                               DateTimeWidget(
@@ -327,6 +342,8 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
                           ],
                         ),
                       ),
+                      );
+                        },
                       );
                     },
                   ),
