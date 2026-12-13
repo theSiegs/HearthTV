@@ -41,6 +41,7 @@ Hearth TV shares a signing certificate with HearthTube; the provider and `/wallp
 | Home Assistant core REST and WebSocket APIs with the dashboard panel's long-lived token, outside Hearth's contract (Hearth gap 18) | Home Assistant | [ha-core.md](ha-core.md) |
 | Intent `com.thesiegs.hearthtube.action.OPEN_SETTINGS`, ACTION_VIEW YouTube watch links aimed at HearthTube, HearthTube's media session (title and channel) | HearthTube | HearthTube's docs/contracts/BOUNDARIES.md |
 | GitHub release feeds of Hearth TV and HearthTube (stable and latest), for updates | Hearth TV, HearthTube | `lib/providers/github_releases.dart` |
+| Kid detection **rule 1**: on a TV Hearth TV is the authority, and its provider's `kids_profile` is the answer HearthTube follows. Hearth TV decides from the profile user's Family Link supervision, falling back to Google TV's suspended apps only when supervision can't be read | Glint | Glint's [kid-detection.md](https://github.com/theSiegs/Glint/blob/main/docs/contracts/kid-detection.md), `ProfileUsers.isKids` |
 
 ### What the shelf below the dock consumes
 

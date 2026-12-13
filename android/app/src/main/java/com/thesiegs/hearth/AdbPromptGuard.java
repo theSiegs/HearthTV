@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * home Wi-Fi can ask to connect, and a kid could press Allow on the TV's "Allow debugging?" prompt, then leave a kids
  * profile, turn Hearth's services off or script PIN guesses. Hearth's accessibility service answers that prompt Cancel
  * for any key but Hearth's own, unless a parent opened the door with the Parent PIN in the last two minutes
- * (Settings > Family > Allow a computer to connect). Hearth's own key is told by its fingerprint on the prompt, or, when the prompt
+ * (Settings > Family > Allow a computer to connect), or an adult's profile is known to be on ({@link ProfileTier}). Hearth's own key is told by its fingerprint on the prompt, or, when the prompt
  * shows none, by Hearth connecting right then.
  */
 final class AdbPromptGuard {
@@ -66,6 +66,16 @@ final class AdbPromptGuard {
      */
     static Verdict judge(String packageName, String text, String ownFingerprint, boolean ownConnecting,
             boolean parentAllows) {
+        return judge(packageName, text, ownFingerprint, ownConnecting, parentAllows, false);
+    }
+
+    /**
+     * As above, and with [adultAtTv] (the active profile is known ADULT, {@link ProfileTier}: an adult is at the
+     * remote) the prompt is left to them like a parent's window: an adult needs no Parent PIN to let a computer in.
+     * A kid, an unknown profile or a switch under way keeps the guard (owner, 2026-12-13).
+     */
+    static Verdict judge(String packageName, String text, String ownFingerprint, boolean ownConnecting,
+            boolean parentAllows, boolean adultAtTv) {
         if (text == null) return Verdict.NOT_A_PROMPT;
         String lower = text.toLowerCase(Locale.ROOT);
         if (!lower.contains("debugging")) return Verdict.NOT_A_PROMPT;
@@ -77,7 +87,7 @@ final class AdbPromptGuard {
         boolean hasFingerprint = shown.find();
         boolean systemUi = "com.android.systemui".equals(packageName);
         if (!hasFingerprint && !(systemUi && lower.contains("allow"))) return Verdict.NOT_A_PROMPT;
-        if (parentAllows) return Verdict.LEAVE;
+        if (parentAllows || adultAtTv) return Verdict.LEAVE;
         if (hasFingerprint) {
             return ownFingerprint != null && ownFingerprint.equalsIgnoreCase(shown.group()) ? Verdict.LEAVE
                     : Verdict.DISMISS;
