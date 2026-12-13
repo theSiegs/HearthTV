@@ -83,7 +83,7 @@ final class ShelfGate {
     }
 
     /** Why a call was refused; null for none. Dart says one line for some of them. */
-    enum Refusal { TIER, NOT_ALLOWED, BAD_VALUE, NOT_MAPPED, KID_RULE, NO_ANSWER }
+    enum Refusal { TIER, NOT_ALLOWED, BAD_VALUE, NOT_MAPPED, KID_RULE, OUT_OF_TIME, NO_ANSWER }
 
     private ShelfGate() {
     }
@@ -153,6 +153,24 @@ final class ShelfGate {
         } catch (JSONException e) {
             return null;
         }
+    }
+
+    /**
+     * A kid's media is refused while Hearth holds their screen: all screen time used up today, a family pause, or a
+     * lock (bedtime, School time) in force (design 3.2).
+     */
+    static boolean kidMediaHeld(String domain, boolean allOutOfTime, boolean paused, boolean locked) {
+        return "media_player".equals(domain) && (allOutOfTime || paused || locked);
+    }
+
+    /** kidMediaHeld for [profileKey] now, from what Hearth last said. */
+    static boolean kidMediaHeld(Context context, String profileKey, String domain) {
+        if (!"media_player".equals(domain)) return false;
+        long now = TvClock.now(context);
+        HaAllowance.Values values = HaAllowance.forProfile(context, profileKey, now);
+        boolean paused = values.pausedUntil != null && now < values.pausedUntil;
+        boolean locked = Allowance.lockedNow(HaAllowance.entryFor(context, profileKey, now), now);
+        return kidMediaHeld(domain, values.allOutOfTime != null, paused, locked);
     }
 
     /** Whether a service needs the entity's state to build its body. */
@@ -246,6 +264,7 @@ final class ShelfGate {
             return refusal;
         }
         if (tier == ProfileTier.Tier.KID) {
+            if (kidMediaHeld(context, profileKey, domain)) return Refusal.OUT_OF_TIME;
             Boolean allowed = askHearth(context, Collections.singletonList(entityId), domain + "." + service)
                     .get(entityId);
             if (!Boolean.TRUE.equals(allowed)) {

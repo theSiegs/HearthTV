@@ -86,7 +86,7 @@ class _ShelfStackPageState extends State<ShelfStackPage> {
         : await channel.shelfCall(_key, action.domain, action.service, action.entityId, value: action.value);
     _busy = false;
     if (!mounted || answer == "ok") return;
-    final refused = const {"TIER", "NOT_ALLOWED", "NOT_MAPPED", "KID_RULE"}.contains(answer);
+    final refused = const {"TIER", "NOT_ALLOWED", "NOT_MAPPED", "KID_RULE", "OUT_OF_TIME"}.contains(answer);
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(refused ? l10n.shelfNotAllowed : l10n.shelfDidntGoThrough)));

@@ -159,6 +159,16 @@ public class ShelfGateTest {
         assertFalse(ShelfGate.kidQuestion(IDS, null).has("action"));
     }
 
+    @Test
+    public void aKidsMediaWaitsWhileHearthHoldsTheirScreen() {
+        assertFalse(ShelfGate.kidMediaHeld("media_player", false, false, false));
+        assertTrue(ShelfGate.kidMediaHeld("media_player", true, false, false));
+        assertTrue(ShelfGate.kidMediaHeld("media_player", false, true, false));
+        assertTrue(ShelfGate.kidMediaHeld("media_player", false, false, true));
+        // Lights and the rest aren't screen time
+        assertFalse(ShelfGate.kidMediaHeld("light", true, true, true));
+    }
+
     private static void assertAllRefused(Map<String, Boolean> answer) {
         assertEquals(IDS.size(), answer.size());
         for (Boolean allowed : answer.values()) assertFalse(allowed);

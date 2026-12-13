@@ -188,6 +188,18 @@ void main() {
           "unlock");
     });
 
+    test("a dimmable light that's on steps dimmer and brighter by a fifth", () async {
+      await ready();
+      server.change("light.den_lamp", "on", {"brightness": 128});
+      await until(() => home.entities["light.den_lamp"]?.attributes["brightness"] == 128);
+      final lamp = tile(adult(), "lights").rows.firstWhere((r) => r.entity.entityId == "light.den_lamp");
+      expect(lamp.actions.map((a) => a.toString()), [
+        "light.turn_off(light.den_lamp)",
+        "light.turn_on(light.den_lamp, 30)",
+        "light.turn_on(light.den_lamp, 70)",
+      ]);
+    });
+
     test("an unavailable entity is read only; all of a tile unavailable greys it with no value", () async {
       await ready();
       server.change("climate.den", "unavailable");

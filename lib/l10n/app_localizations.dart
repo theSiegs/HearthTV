@@ -1096,6 +1096,18 @@ abstract class AppLocalizations {
   /// **'Run'**
   String get shelfRun;
 
+  /// No description provided for @shelfDimmer.
+  ///
+  /// In en, this message translates to:
+  /// **'Dimmer'**
+  String get shelfDimmer;
+
+  /// No description provided for @shelfBrighter.
+  ///
+  /// In en, this message translates to:
+  /// **'Brighter'**
+  String get shelfBrighter;
+
   /// Said once when a shelf action didn't reach Home Assistant
   ///
   /// In en, this message translates to:

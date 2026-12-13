@@ -196,10 +196,17 @@ abstract final class ShelfHomeTiles {
       case "light":
       case "switch":
       case "fan":
+        // A dimmable light that's on also steps a fifth dimmer or brighter
+        final brightness = e.domain == "light" && e.state == "on" ? e.attributes["brightness"] : null;
+        final pct = brightness is num ? (brightness / 255 * 100).round() : null;
         return [
           e.state == "on"
               ? ShelfAction(l10n.shelfTurnOff, e.domain, "turn_off", id)
-              : ShelfAction(l10n.shelfTurnOn, e.domain, "turn_on", id)
+              : ShelfAction(l10n.shelfTurnOn, e.domain, "turn_on", id),
+          if (pct != null) ...[
+            if (pct > 1) ShelfAction(l10n.shelfDimmer, "light", "turn_on", id, (pct - 20).clamp(1, 100)),
+            if (pct < 100) ShelfAction(l10n.shelfBrighter, "light", "turn_on", id, (pct + 20).clamp(1, 100)),
+          ],
         ];
       case "cover":
         return [
