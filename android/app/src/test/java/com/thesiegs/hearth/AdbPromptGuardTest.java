@@ -53,4 +53,29 @@ public class AdbPromptGuardTest {
         assertEquals(AdbPromptGuard.Verdict.NOT_A_PROMPT,
                 AdbPromptGuard.judge("com.android.tv.settings", "USB debugging\nOn", OWN, false, false));
     }
+
+    @Test
+    public void anAdultAtTheTvLetsAnyComputerAsk() {
+        assertEquals(AdbPromptGuard.Verdict.LEAVE,
+                AdbPromptGuard.judge(SYSTEM_UI, prompt(OTHER), OWN, false, false, true));
+        assertEquals(AdbPromptGuard.Verdict.LEAVE,
+                AdbPromptGuard.judge(SYSTEM_UI, "Allow wireless debugging on this network?", OWN, false, false, true));
+    }
+
+    @Test
+    public void aKidUnknownOrSwitchingProfileKeepsTheGuard() {
+        // Not known ADULT (KID, UNKNOWN, a switch under way: ProfileTier says so): as before
+        assertEquals(AdbPromptGuard.Verdict.DISMISS,
+                AdbPromptGuard.judge(SYSTEM_UI, prompt(OTHER), OWN, false, false, false));
+        assertEquals(AdbPromptGuard.Verdict.LEAVE,
+                AdbPromptGuard.judge(SYSTEM_UI, prompt(OTHER), OWN, false, true, false));
+    }
+
+    @Test
+    public void anAdultDoesntMakeOtherWindowsPrompts() {
+        assertEquals(AdbPromptGuard.Verdict.NOT_A_PROMPT,
+                AdbPromptGuard.judge("com.example.app", prompt(OTHER), OWN, false, false, true));
+        assertEquals(AdbPromptGuard.Verdict.NOT_A_PROMPT,
+                AdbPromptGuard.judge(SYSTEM_UI, "Wi-Fi settings", OWN, false, false, true));
+    }
 }

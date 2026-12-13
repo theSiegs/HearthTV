@@ -740,6 +740,7 @@ public class LauncherAccessibilityService extends AccessibilityService {
      * home is complete. Returns whether the key changed.
      */
     private boolean startProfile(String why) {
+        ProfileTier.switchEnded();
         // Usage so far was the last profile's
         addFrontSoFar();
         long serial = mActiveSerial;
@@ -878,7 +879,7 @@ public class LauncherAccessibilityService extends AccessibilityService {
         long now = System.currentTimeMillis();
         AdbPromptGuard.Verdict verdict = AdbPromptGuard.judge(packageName, text,
                 AdbPromptGuard.ownFingerprint(this), AdbPromptGuard.ownConnecting(now),
-                now < AdbPromptGuard.allowedUntil(this));
+                now < AdbPromptGuard.allowedUntil(this), ProfileTier.active(this) == ProfileTier.Tier.ADULT);
         if (verdict != AdbPromptGuard.Verdict.DISMISS) return;
         Log.w(TAG, "Another computer asked to debug this TV: answered Cancel");
         AccessibilityNodeInfo cancel = AdbPromptGuard.cancelButton(root);
@@ -2054,6 +2055,8 @@ public class LauncherAccessibilityService extends AccessibilityService {
                 chosen = null;
             }
             mLastPick = chosen;
+            // A switch is under way until the profile starts or the switch is cancelled (ProfileTier.switchPending)
+            if (chosen != null) ProfileTier.switchStarted(now);
             if (chosen != null) MainActivity.notifyProfileSwitching(chosen);
             mLastPickClicked = clicked;
             mLastPickAt = now;
