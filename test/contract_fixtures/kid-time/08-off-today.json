@@ -1,0 +1,36 @@
+{
+  "name": "a category off today with nothing used: said at the end of the line",
+  "now": "2026-11-25T16:00:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "time": {
+    "today_left": 90,
+    "today_minutes": 180,
+    "used": 90,
+    "categories": [
+      {
+        "id": "games",
+        "name": "Games",
+        "limit": 0,
+        "limit_today": 0,
+        "left": 0,
+        "used": 0,
+        "closed": true
+      }
+    ],
+    "by_category": [
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "minutes": 90
+      }
+    ]
+  },
+  "expect": {
+    "left": "1 h 30 min left today",
+    "used_line": "youtube 1 h 30 · games off today",
+    "tighter": [
+      "games"
+    ]
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "about": "Hearth TV remote API wire cases (docs/tv-remote-api.md). Hearth TV owns them; a phone end copies this file with its sha256 pinned. Each case: the phone's binding on the TV, then steps. A step is what the phone sends and every message the TV answers, in order (none: []). Matching: each key given must match (objects key by key, arrays element by element and of the same length); null matches null or absent; '$absent' lists keys that must not be there. Keys not given may be anything.",
+  "tv": "The TV in every case: a kids profile (person 'Sam') in front unless the case says front 'adult'; YouTube (com.google.android.youtube.tv) in front with 10 min left in group 'youtube' and 42 in 'all'; group 'games' (com.example.game) out of time; next lock bedtime at 2099-01-01T20:30:00-07:00; mode local unless the case says 'ha'; now 1794336012400; zone America/Denver; one household TV {id 9c1e44d07a2b11f0, n 'the kitchen TV'}. Apps: com.example.video 'Video', com.example.game 'Game'; art 'art1' exists.",
+  "cases": [
+    {
+      "name": "a v1 hello gets version 1 exactly: a state, no welcome, no time",
+      "role": "parent",
+      "steps": [
+        {"phone": {"t": "hello", "v": 1}, "tv": [{"t": "state", "$absent": ["time", "re"]}]},
+        {"phone": {"t": "media", "do": "pause", "id": "m1"}, "tv": []},
+        {"phone": {"t": "sync", "id": "s1"}, "tv": [{"t": "error", "code": "unsupported", "$absent": ["re"]}]}
+      ]
+    },
+    {
+      "name": "a kid's v2 hello: welcome, then state with the kid's time",
+      "role": "kid", "kid": "front",
+      "steps": [
+        {"phone": {"t": "hello", "v": 2, "client": "HearthTube · Pixel"}, "tv": [
+          {"t": "welcome", "v": 2, "role": "kid", "mode": "local", "person": {"name": "Sam"},
+           "tvs": [{"id": "9c1e44d07a2b11f0", "n": "the kitchen TV"}], "now": 1794336012400, "tz": "America/Denver",
+           "$absent": ["ha", "re"]},
+          {"t": "state", "time": {"minutesLeft": 10, "group": {"id": "youtube"}, "locked": false,
+            "until": "2099-01-01T20:30:00-07:00"}, "$absent": ["re"]}
+        ]}
+      ]
+    },
+    {
+      "name": "request ids: the welcome and ok carry re, an answer-less message without id gets nothing, errors say what they were for",
+      "role": "parent",
+      "steps": [
+        {"phone": {"t": "hello", "v": 2, "id": "h1"}, "tv": [{"t": "welcome", "re": "h1"}, {"t": "state", "$absent": ["re"]}]},
+        {"phone": {"t": "volume", "step": 1, "id": "v2"}, "tv": [{"t": "ok", "re": "v2"}]},
+        {"phone": {"t": "media", "do": "play"}, "tv": []},
+        {"phone": {"t": "volume", "set": 140, "id": "v1"}, "tv": [
+          {"t": "error", "code": "bad_request", "re": "v1", "for": "volume", "message": "bad_request"}]},
+        {"phone": {"t": "apps", "id": "a1"}, "tv": [{"t": "apps", "re": "a1"}]}
+      ]
+    },
+    {
+      "name": "art: v1's id is the art's, unless the art comes as art",
+      "role": "parent",
+      "steps": [
+        {"phone": {"t": "hello", "v": 2}, "tv": [{"t": "welcome"}, {"t": "state"}]},
+        {"phone": {"t": "art", "id": "art1"}, "tv": [{"t": "art", "id": "art1", "$absent": ["re"]}]},
+        {"phone": {"t": "art", "art": "art1", "id": "q1"}, "tv": [{"t": "art", "id": "art1", "re": "q1"}]}
+      ]
+    },
+    {
+      "name": "a phone not bound to anyone never gets time",
+      "role": "none",
+      "steps": [
+        {"phone": {"t": "hello", "v": 2}, "tv": [{"t": "welcome", "role": "none", "$absent": ["person"]}, {"t": "state", "time": null}]}
+      ]
+    },
+    {
+      "name": "another kid's phone doesn't get this kid's time",
+      "role": "kid", "kid": "other",
+      "steps": [
+        {"phone": {"t": "hello", "v": 2}, "tv": [{"t": "welcome", "role": "kid"}, {"t": "state", "time": null}]}
+      ]
+    },
+    {
+      "name": "an adult's profile in front has no time, even for a parent",
+      "role": "parent", "front": "adult",
+      "steps": [
+        {"phone": {"t": "hello", "v": 2}, "tv": [{"t": "welcome", "role": "parent"}, {"t": "state", "time": null}]}
+      ]
+    },
+    {
+      "name": "roles: asking needs a bound kid, parent messages need a parent",
+      "role": "none",
+      "steps": [
+        {"phone": {"t": "hello", "v": 2}, "tv": [{"t": "welcome"}, {"t": "state"}]},
+        {"phone": {"t": "ask", "id": "q", "ask": "a7", "minutes": 30}, "tv": [{"t": "error", "code": "not_bound", "re": "q"}]},
+        {"phone": {"t": "kids", "id": "x"}, "tv": [{"t": "error", "code": "forbidden", "re": "x"}]}
+      ]
+    },
+    {
+      "name": "a parent's phone may not ask; in mode ha answers and holds are Home Assistant's",
+      "role": "parent", "mode": "ha",
+      "steps": [
+        {"phone": {"t": "hello", "v": 2}, "tv": [{"t": "welcome", "mode": "ha"}, {"t": "state"}]},
+        {"phone": {"t": "ask", "id": "q", "ask": "a7", "minutes": 30}, "tv": [{"t": "error", "code": "forbidden", "re": "q"}]},
+        {"phone": {"t": "answer"}, "tv": [{"t": "error", "code": "ha_rules"}]},
+        {"phone": {"t": "hold"}, "tv": [{"t": "error", "code": "ha_rules"}]}
+      ]
+    },
+    {
+      "name": "a kid's phone opens only what the kid's own rules allow, and its apps list says so",
+      "role": "kid", "kid": "front", "front": "adult",
+      "steps": [
+        {"phone": {"t": "hello", "v": 2}, "tv": [{"t": "welcome"}, {"t": "state"}]},
+        {"phone": {"t": "launch", "pkg": "com.example.game"}, "tv": [{"t": "error", "code": "not_allowed", "for": "launch"}]},
+        {"phone": {"t": "launch", "pkg": "com.google.android.youtube.tv", "id": "l1"}, "tv": [{"t": "ok", "re": "l1"}]},
+        {"phone": {"t": "apps"}, "tv": [{"t": "apps", "list": [
+          {"pkg": "com.example.video", "label": "Video", "allowed": true},
+          {"pkg": "com.example.game", "label": "Game", "allowed": false}]}]}
+      ]
+    },
+    {
+      "name": "sync tells a phone not bound to anyone its role and mode, and no time",
+      "role": "none",
+      "steps": [
+        {"phone": {"t": "hello", "v": 2}, "tv": [{"t": "welcome"}, {"t": "state"}]},
+        {"phone": {"t": "sync", "id": "s1"}, "tv": [{"t": "synced", "re": "s1", "role": "none", "mode": "local", "$absent": ["time"]}]}
+      ]
+    },
+    {
+      "name": "an unknown message is unsupported",
+      "role": "parent",
+      "steps": [
+        {"phone": {"t": "hello", "v": 2}, "tv": [{"t": "welcome"}, {"t": "state"}]},
+        {"phone": {"t": "teleport", "id": "z"}, "tv": [{"t": "error", "code": "unsupported", "re": "z"}]}
+      ]
+    }
+  ]
+}

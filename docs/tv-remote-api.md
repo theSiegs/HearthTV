@@ -501,6 +501,13 @@ Where to connect: the last TV's address first (3 s), only when it is in the phon
 (`LocalAddress.inNetwork`); NSD (`_hearth-tv._tcp`, ids from `tvs`) at most once per open and 15 minutes when that fails; on
 cellular or another network, nothing at all. Roles are read only at these moments.
 
+## Wire cases
+
+The cases both ends run: `android/app/src/test/resources/contract_fixtures/remote-wire-cases.json`. Hearth TV owns
+them and runs them against its session (`RemoteWireCasesTest`). A phone end copies the file byte for byte, pins its
+sha256 and runs the cases against its own encoder and parser. The file says how a case is matched. A change to the
+wire changes this page and the cases together.
+
 ## As built on Hearth TV (notes, not contract)
 
 > Notes from the Hearth TV side on how the contract above is built. They explain; they don't change the contract.

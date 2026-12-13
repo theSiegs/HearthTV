@@ -1,0 +1,47 @@
+{
+  "name": "youtube's limit is used up while daily time is left: said in the used line",
+  "now": "2026-11-25T16:00:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "time": {
+    "today_left": 70,
+    "today_minutes": 180,
+    "used": 110,
+    "categories": [
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "limit": 40,
+        "limit_today": 40,
+        "left": 0,
+        "used": 40
+      }
+    ],
+    "by_category": [
+      {
+        "id": "games",
+        "name": "Games",
+        "minutes": 70
+      },
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "minutes": 40
+      }
+    ]
+  },
+  "expect": {
+    "left": "1 h 10 min left today",
+    "out": false,
+    "used_line": "games 1 h 10 · youtube 40 min, done for today",
+    "tighter": [
+      "youtube"
+    ],
+    "can_add": true,
+    "bar": [
+      "Used",
+      "Used",
+      "Left"
+    ]
+  }
+}

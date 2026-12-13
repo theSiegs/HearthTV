@@ -1,0 +1,79 @@
+{
+  "name": "unlimited till midnight (Hearth 2026.11.61 counts): time used while unlimited still shows, not counted",
+  "now": "2026-11-25T16:00:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "person": {
+    "total_minutes": 190,
+    "used_minutes": 140,
+    "unlimited_minutes": 50
+  },
+  "time": {
+    "today_left": 40,
+    "today_minutes": 180,
+    "used": 140,
+    "uncounted": 30,
+    "unlimited": {
+      "until": "2026-11-26T00:00:00+00:00",
+      "open": false,
+      "origin": "u2"
+    },
+    "unlimited_today": [
+      {
+        "start": "2026-11-25T12:00:00+00:00",
+        "end": "2026-11-25T12:30:00+00:00",
+        "minutes": 30
+      }
+    ],
+    "categories": [
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "limit": 60,
+        "limit_today": 60,
+        "left": 0,
+        "used": 60
+      }
+    ],
+    "by_category": [
+      {
+        "id": "games",
+        "name": "Games",
+        "minutes": 80
+      },
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "minutes": 60
+      }
+    ],
+    "origins": [
+      {
+        "id": "u2",
+        "kind": "unlimited",
+        "source": "hearth",
+        "by": "Alex",
+        "at": "2026-11-25T15:00:00+00:00",
+        "text": "Unlimited · added by Alex in Hearth · 3:00 PM",
+        "endable": true
+      }
+    ]
+  },
+  "expect": {
+    "left": "unlimited today",
+    "out": false,
+    "unlimited": true,
+    "used_line": "used 3 h 10 · games 1 h 20 · youtube 1 h · unlimited 50 min, not counted",
+    "tighter": [],
+    "info": [
+      "unlimited · added by alex in hearth · 3:00 pm"
+    ],
+    "can_add": true,
+    "bar": [
+      "Used",
+      "Used",
+      "NotCounted",
+      "Unlimited"
+    ]
+  }
+}

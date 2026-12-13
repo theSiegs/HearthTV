@@ -1,0 +1,27 @@
+{
+  "name": "unlimited till a time, said in Hearth's words",
+  "now": "2026-11-25T16:00:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "time": {
+    "today_left": 40,
+    "today_minutes": 180,
+    "used": 140,
+    "unlimited": {
+      "until": "2026-11-25T18:00:00+00:00"
+    },
+    "by_category": [
+      {
+        "id": "games",
+        "name": "Games",
+        "minutes": 140
+      }
+    ]
+  },
+  "expect": {
+    "left": "unlimited until 6 pm",
+    "unlimited": true,
+    "used_line": "games 2 h 20",
+    "tighter": []
+  }
+}

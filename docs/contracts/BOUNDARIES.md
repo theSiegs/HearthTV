@@ -22,7 +22,7 @@ disagree about something Hearth TV owns, this page wins.
 | Content provider `com.thesiegs.hearth.profile`, contract **10**: `/active`, `/wallpaper`, calls `verify_parent_pin`, `report_playing`, `report_started`, `report_kid_blocks`. Answers only `com.thesiegs.hearthtube` signed with Hearth TV's release certificate | HearthTube | [provider-contract.md](../provider-contract.md), [wallpaper-sync.md](../wallpaper-sync.md) |
 | Intent `com.thesiegs.hearth.action.TIME_UP` (bring up Hearth TV's time's up card) | HearthTube | [provider-contract.md](../provider-contract.md#asking-for-hearth-tvs-times-up-card-an-intent) |
 | Pop-ups on port **7676** ("Notifications for Android TV / Fire TV" protocol), home network only | Home Assistant automations; Hearth (server) | [home-assistant.md](../home-assistant.md#notifications) |
-| Remote API, versions 1 and 2 (v2's first part built): session port **7677** (mDNS `_hearth-tv._tcp`), pairing port **7678** | Phones on the home network (Glint) | [tv-remote-api.md](../tv-remote-api.md) |
+| Remote API, versions 1 and 2 (v2's first part built): session port **7677** (mDNS `_hearth-tv._tcp`), pairing port **7678** | Phones on the home network (Glint) | [tv-remote-api.md](../tv-remote-api.md); wire cases `android/app/src/test/resources/contract_fixtures/remote-wire-cases.json` |
 | TV-to-TV sync, mDNS `_hearth-sync._tcp` | Other Hearth TVs in the household | [household-sync.md](../household-sync.md) |
 | ESPHome Bluetooth proxy, port **6053** (off by default) | Home Assistant's ESPHome integration | [home-assistant.md](../home-assistant.md#share-bluetooth-with-home-assistant) |
 | TTS engine "Hearth voice" (`android.intent.action.TTS_SERVICE`), passing speech on to Google's voice | Android on the TV | AndroidManifest.xml |
@@ -37,7 +37,9 @@ Hearth TV shares a signing certificate with HearthTube; the provider and `/wallp
 | Hearth's device API, **contract 3** (`HaIntegration.CONTRACT`), and the Hearth TV state document | Hearth | Hearth's [hearth-tv.md](https://github.com/theSiegs/Hearth/blob/master/docs/contracts/hearth-tv.md) and [device-api.md](https://github.com/theSiegs/Hearth/blob/master/docs/contracts/device-api.md) |
 | Home Assistant core REST and WebSocket APIs with the dashboard panel's long-lived token, outside Hearth's contract (Hearth gap 18) | Home Assistant | [ha-core.md](ha-core.md) |
 | Intent `com.thesiegs.hearthtube.action.OPEN_SETTINGS`, ACTION_VIEW YouTube watch links aimed at HearthTube, HearthTube's media session (title and channel) | HearthTube | HearthTube's docs/contracts/BOUNDARIES.md |
+| Glint's kid-time vectors (what a kid's time left reads as), copied with a sha256 pin and run against Hearth TV's today's line | Glint | `test/contract_fixtures/kid-time/SOURCE.md` |
 | GitHub release feeds of Hearth TV and HearthTube (stable and latest), for updates | Hearth TV, HearthTube | `lib/providers/github_releases.dart` |
+| Kid detection **rule 1**: on a TV Hearth TV is the authority, and its provider's `kids_profile` is the answer HearthTube follows. Hearth TV decides from the profile user's Family Link supervision, falling back to Google TV's suspended apps only when supervision can't be read | Glint | Glint's [kid-detection.md](https://github.com/theSiegs/Glint/blob/main/docs/contracts/kid-detection.md), `ProfileUsers.isKids` |
 
 ## Must not
 

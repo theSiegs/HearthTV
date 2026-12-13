@@ -1,0 +1,57 @@
+{
+  "name": "daily time left, every category roomier than it: no limit words",
+  "now": "2026-11-25T16:00:00Z",
+  "zone": "UTC",
+  "h24": false,
+  "time": {
+    "today_left": 70,
+    "today_minutes": 180,
+    "base_minutes": 180,
+    "used": 110,
+    "categories": [
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "limit": 120,
+        "limit_today": 120,
+        "left": 80,
+        "used": 40
+      }
+    ],
+    "by_category": [
+      {
+        "id": "games",
+        "name": "Games",
+        "minutes": 50
+      },
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "minutes": 40
+      },
+      {
+        "id": "other",
+        "name": "Other",
+        "minutes": 20
+      }
+    ],
+    "origins": []
+  },
+  "expect": {
+    "left": "1 h 10 min left today",
+    "out": false,
+    "unlimited": false,
+    "used_line": "games 50 min · youtube 40 min · other 20 min",
+    "tighter": [],
+    "info": [],
+    "as_of": null,
+    "can_add": true,
+    "reason": null,
+    "bar": [
+      "Used",
+      "Used",
+      "Used",
+      "Left"
+    ]
+  }
+}
