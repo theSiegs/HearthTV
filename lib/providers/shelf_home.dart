@@ -23,6 +23,9 @@ import 'package:flauncher/quiet_failure.dart';
 import 'package:flutter/foundation.dart';
 
 /// How far the shelf's connection has got.
+/// Docket for the person's lists: not installed (no tile), not answering (greyed), or answered.
+enum ShelfListsStatus { missing, unavailable, ready }
+
 enum ShelfHomeStatus {
   /// No Home Assistant address or token on the TV: no Home Assistant tiles at all.
   notSetUp,
@@ -93,6 +96,14 @@ class ShelfHome extends ChangeNotifier {
   bool _disposed = false;
   int _generation = 0;
   int _kidRules = 0;
+
+  // The person tiles' (design §3, stage 6): whose, and what of theirs is followed
+  String? _person;
+  List<({String entityId, String name})> _lists = const [];
+  ShelfListsStatus _listsStatus = ShelfListsStatus.missing;
+  String? _waitingId;
+  Set<String> _calendarIds = const {};
+  Set<String> _baseIds = const {};
   Future<void> Function()? _unsubscribeKidRules;
 
   ShelfHomeStatus get status => _status;
@@ -103,6 +114,21 @@ class ShelfHome extends ChangeNotifier {
 
   /// The entity ids in the TV's area.
   Set<String> get room => _room;
+
+  /// Whose the person tiles are (Java's `shelfPerson` for this profile key), or null: no person tiles.
+  String? get person => _person;
+
+  /// The person's Pigeon sensor (`sensor.<person>_waiting`), when there is one.
+  HaEntity? get waiting => _waitingId == null ? null : _entities[_waitingId];
+
+  /// The person's calendars (labelled `owner_<person>`, on the calendar or, with none of its own, on its device).
+  List<HaEntity> get calendars => _sorted(_calendarIds.map((id) => _entities[id]).whereType<HaEntity>());
+
+  /// The person's own lists, as Docket gave them (Java keeps only theirs), each with its entity when it's read.
+  List<({String name, HaEntity? entity, String entityId})> get personLists =>
+      [for (final l in _lists) (name: l.name, entity: _entities[l.entityId], entityId: l.entityId)];
+
+  ShelfListsStatus get listsStatus => _listsStatus;
 
   /// The area's name as Home Assistant has it ("" for none).
   String get areaName => _areaName;
@@ -152,11 +178,89 @@ class ShelfHome extends ChangeNotifier {
     _idleTimer = Timer(keepWarmFor, () => unawaited(_drop()));
   }
 
+  /// The person tiles are [person]'s (null: none), with their own [lists] from Docket. Followed at once when connected.
+  void setPerson(String? person,
+      {List<({String entityId, String name})> lists = const [], ShelfListsStatus listsStatus = ShelfListsStatus.missing}) {
+    if (_disposed) return;
+    final listsChanged = lists.length != _lists.length ||
+        [for (var i = 0; i < lists.length; i++) lists[i] != _lists[i]].contains(true);
+    if (person == _person && !listsChanged && listsStatus == _listsStatus) return;
+    final personChanged = person != _person;
+    _person = person;
+    _lists = person == null ? const [] : List.unmodifiable(lists);
+    _listsStatus = person == null ? ShelfListsStatus.missing : listsStatus;
+    if (personChanged) {
+      _waitingId = null;
+      _calendarIds = const {};
+    }
+    notifyListeners();
+    final s = _socket;
+    if (s != null && !s.isClosed && _status == ShelfHomeStatus.ready) unawaited(_refollow(s, _generation));
+  }
+
+  Future<void> _refollow(HaSocket s, int generation) async {
+    try {
+      final ids = await _personIdsFor(s);
+      if (_socket != s || _disposed || generation != _generation) return;
+      await _follow(s, {..._baseIds, ...ids});
+      if (_socket != s) return;
+      notifyListeners();
+    } catch (err) {
+      noteFailure('shelf_home', err);
+    }
+  }
+
+  /// The person's entity ids to follow: their Pigeon sensor, their calendars, their lists. Sets [_waitingId] and
+  /// [_calendarIds]. Nothing when there's no person.
+  Future<Set<String>> _personIdsFor(HaSocket s) async {
+    final person = _person;
+    if (person == null || !person.startsWith("person.")) {
+      _waitingId = null;
+      _calendarIds = const {};
+      return {};
+    }
+    final slug = person.substring("person.".length);
+    final owner = "owner_$slug";
+    final display = await s.command({"type": "config/entity_registry/list_for_display"});
+    final entities = display is Map ? display["entities"] : null;
+    final devices = await s.command({"type": "config/device_registry/list"});
+    final deviceLabels = <String, List<String>>{
+      if (devices is List)
+        for (final d in devices.whereType<Map>())
+          if (d["id"] is String) d["id"] as String: [...((d["labels"] as List?) ?? const []).whereType<String>()]
+    };
+    String? waiting;
+    final calendars = <String>{};
+    if (entities is List) {
+      for (final e in entities.whereType<Map>()) {
+        final id = e["ei"];
+        if (id is! String) continue;
+        if (id == "sensor.${slug}_waiting") waiting = id;
+        if (!id.startsWith("calendar.") || e["hb"] == true) continue;
+        final own = [...((e["lb"] as List?) ?? const []).whereType<String>()];
+        // The owner standard's reading rule: an entity's own owner label, else its device's
+        final owners = own.any((l) => l.startsWith("owner_"))
+            ? own
+            : (e["di"] is String ? deviceLabels[e["di"]] ?? const <String>[] : const <String>[]);
+        if (owners.contains(owner)) calendars.add(id);
+      }
+    }
+    if (_person != person) return {};
+    _waitingId = waiting;
+    _calendarIds = calendars;
+    return {?waiting, ...calendars, for (final l in _lists) l.entityId};
+  }
+
   /// Another profile: nothing of the last one's stays, and it connects again (if in use).
   Future<void> reset() async {
     if (_disposed) return;
     _generation++;
     // Cleared at once: nothing of the last profile's is drawn while the old connection closes
+    _person = null;
+    _lists = const [];
+    _listsStatus = ShelfListsStatus.missing;
+    _waitingId = null;
+    _calendarIds = const {};
     _room = const {};
     _areaName = "";
     _entities = const {};
@@ -207,7 +311,10 @@ class ShelfHome extends ChangeNotifier {
       if (_socket != s) return;
       _room = room.ids;
       _areaName = room.name;
-      await _follow(s, {...room.ids, ...ids});
+      _baseIds = {...room.ids, ...ids};
+      final personIds = await _personIdsFor(s);
+      if (_socket != s) return;
+      await _follow(s, {..._baseIds, ...personIds});
       await _followKidRules(s);
       if (_socket != s) return;
       _kidRules++;

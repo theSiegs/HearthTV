@@ -1,4 +1,5 @@
 import 'package:flauncher/l10n/app_localizations_en.dart';
+import 'package:flauncher/providers/ha_entities.dart';
 import 'package:flauncher/providers/shelf_home.dart';
 import 'package:flauncher/widgets/shelf/home_tiles.dart';
 import 'package:flauncher/widgets/shelf/shelf_layout.dart';
@@ -17,6 +18,8 @@ Future<void> until(bool Function() condition, {String? reason}) async {
 Map<String, Object?> st(String s, [Map<String, Object?> a = const {}]) => {"s": s, "a": a};
 
 void main() {
+  group("person tiles", personTests);
+
   final l10n = AppLocalizationsEn();
   late HaFakeServer server;
   late ShelfHome home;
@@ -282,5 +285,160 @@ void main() {
       expect(tiles, isNotEmpty);
       expect(tiles.expand((t) => t.rows).every((r) => r.actions.isEmpty), isTrue);
     });
+  });
+}
+
+/// Stage 6: the person tiles, per Google TV profile key (design v2 §2, §3).
+void personTests() {
+  final l10n = AppLocalizationsEn();
+  late HaFakeServer server;
+  late ShelfHome home;
+  // A Sunday afternoon
+  final now = DateTime(2026, 12, 13, 16, 5);
+
+  setUp(() async {
+    server = await HaFakeServer.start(states: {
+      "sensor.alex_waiting": st("2", {
+        "messages": [
+          {"id": "m1", "from": "Sam", "verb": "asks", "status": "delivered"},
+          {"id": "m2", "from": "Robin", "verb": "tells", "status": "delivered"},
+        ]
+      }),
+      "sensor.sam_waiting": st("5"),
+      "calendar.alex_work": st("off", {
+        "friendly_name": "Alex work",
+        "message": "Soccer",
+        "start_time": "2026-12-13 16:30:00",
+        "end_time": "2026-12-13 17:30:00",
+        "all_day": false,
+      }),
+      "calendar.alex_family": st("off", {"friendly_name": "Alex family", "message": "Dentist",
+        "start_time": "2026-12-15 09:00:00", "end_time": "2026-12-15 10:00:00", "all_day": false}),
+      "calendar.sam_secret": st("on", {"friendly_name": "Sam's", "message": "Surprise for Alex",
+        "start_time": "2026-12-13 16:00:00", "end_time": "2026-12-13 18:00:00", "all_day": false}),
+      "todo.groceries": st("4", {"friendly_name": "Groceries"}),
+      "todo.alex_gifts": st("1", {"friendly_name": "Gifts"}),
+    });
+    server.areas = [{"area_id": "den", "name": "Den"}];
+    server.devices = [
+      {"id": "alex_phone", "area_id": null, "labels": ["owner_alex"]},
+    ];
+    server.entityRegistry = [
+      {"ei": "sensor.alex_waiting"},
+      {"ei": "sensor.sam_waiting"},
+      {"ei": "calendar.alex_work", "lb": ["owner_alex"]},
+      // No owner label of its own: its device's counts
+      {"ei": "calendar.alex_family", "di": "alex_phone"},
+      // Its own owner label wins over the device's
+      {"ei": "calendar.sam_secret", "di": "alex_phone", "lb": ["owner_sam"]},
+      {"ei": "todo.groceries"},
+      {"ei": "todo.alex_gifts"},
+    ];
+    home = ShelfHome(connection: () async => (url: server.url, token: server.token), area: () async => "Den");
+  });
+
+  tearDown(() async {
+    home.dispose();
+    await server.close();
+  });
+
+  Future<void> ready() async {
+    home.attach();
+    await until(() => home.status == ShelfHomeStatus.ready, reason: "ready");
+  }
+
+  const alexLists = [(entityId: "todo.groceries", name: "Groceries"), (entityId: "todo.alex_gifts", name: "Gifts")];
+
+  List<ShelfTileView> tiles({bool kid = false}) =>
+      ShelfHomeTiles.build(l10n, home, kid: kid, kidMapped: true, kidAllowed: const {}, now: now);
+  ShelfTileView? tileOf(List<ShelfTileView> all, String id) => all.where((t) => t.kind.id == id).firstOrNull;
+
+  test("no person: no person tiles", () async {
+    await ready();
+    expect(tileOf(tiles(), "messages"), isNull);
+    expect(tileOf(tiles(), "lists"), isNull);
+    expect(tileOf(tiles(), "calendar"), isNull);
+  });
+
+  test("an adult's own messages, lists and calendar, and never another's", () async {
+    await ready();
+    home.setPerson("person.alex", lists: alexLists, listsStatus: ShelfListsStatus.ready);
+    await until(() => home.waiting != null && home.calendars.length == 2 && home.personLists.every((l) => l.entity != null),
+        reason: "Alex's things followed");
+    expect(home.calendars.map((c) => c.entityId), ["calendar.alex_family", "calendar.alex_work"]);
+    final all = tiles();
+    final messages = tileOf(all, "messages")!;
+    expect(messages.value, "2 new");
+    expect(messages.rows.map((r) => "${r.entity.name} ${r.state}"), ["Sam asks", "Robin tells"]);
+    expect(messages.rows.every((r) => r.actions.isEmpty), isTrue);
+    final lists = tileOf(all, "lists")!;
+    expect((lists.value, lists.label), ("4", "groceries"));
+    expect(lists.rows.map((r) => r.state), ["4 open", "1 open"]);
+    final calendar = tileOf(all, "calendar")!;
+    expect((calendar.value, calendar.label), ("4:30", "Soccer · in 25 min"));
+    expect(calendar.rows.map((r) => r.state), ["tue 9:00 · Dentist", "in 25 min · Soccer"]);
+    // Sam's calendar and Sam's count are never on Alex's tiles
+    expect(home.entities.containsKey("calendar.sam_secret"), isFalse);
+    expect(home.entities.containsKey("sensor.sam_waiting"), isFalse);
+  });
+
+  test("another person: the last one's things go at once, and theirs come", () async {
+    await ready();
+    home.setPerson("person.alex", lists: alexLists, listsStatus: ShelfListsStatus.ready);
+    await until(() => home.calendars.length == 2, reason: "Alex's");
+    final reset = home.reset();
+    expect(home.person, isNull);
+    expect(home.calendars, isEmpty);
+    expect(tileOf(tiles(), "messages"), isNull);
+    await reset;
+    home.setPerson("person.sam");
+    await until(() => home.waiting?.entityId == "sensor.sam_waiting", reason: "Sam's");
+    expect(home.calendars.map((c) => c.entityId), ["calendar.sam_secret"]);
+    expect(home.entities.containsKey("calendar.alex_work"), isFalse);
+    expect(tileOf(tiles(), "lists"), isNull, reason: "Docket's answer for Sam not in: no lists tile");
+  });
+
+  test("a kid's faces show counts and times, never a list's name or an event's title", () async {
+    await ready();
+    home.setPerson("person.alex", lists: alexLists, listsStatus: ShelfListsStatus.ready);
+    await until(() => home.calendars.length == 2 && home.personLists.every((l) => l.entity != null), reason: "read");
+    final all = tiles(kid: true);
+    expect(tileOf(all, "lists")!.label, "lists");
+    expect(tileOf(all, "calendar")!.label, "calendar · in 25 min");
+  });
+
+  test("each provider steps down by itself and comes back", () async {
+    await ready();
+    home.setPerson("person.alex", lists: alexLists, listsStatus: ShelfListsStatus.unavailable);
+    await until(() => home.waiting != null && home.calendars.length == 2, reason: "read");
+    // Docket not answering: lists greyed, no value
+    expect(tileOf(tiles(), "lists")!.faint, isTrue);
+    expect(tileOf(tiles(), "lists")!.value, isNull);
+    // Pigeon's sensor unavailable: messages greyed, no count
+    server.change("sensor.alex_waiting", "unavailable");
+    await until(() => home.waiting?.state == "unavailable", reason: "unavailable");
+    expect(tileOf(tiles(), "messages")!.faint, isTrue);
+    expect(tileOf(tiles(), "messages")!.value, isNull);
+    server.change("sensor.alex_waiting", "0");
+    await until(() => home.waiting?.state == "0", reason: "back");
+    expect(tileOf(tiles(), "messages")!.value, "none new");
+    // Docket answering again; then not installed: no lists tile
+    home.setPerson("person.alex", lists: alexLists, listsStatus: ShelfListsStatus.ready);
+    expect(tileOf(tiles(), "lists")!.faint, isFalse);
+    home.setPerson("person.alex", listsStatus: ShelfListsStatus.missing);
+    expect(tileOf(tiles(), "lists"), isNull);
+  });
+
+  test("a calendar event going on now says now; an all-day one says all day", () {
+    HaEntity cal(Map<String, Object?> a) => HaEntity("calendar.x", "on", attributes: a);
+    final on = ShelfHomeTiles.nextEvent([
+      cal({"message": "Practice", "start_time": "2026-12-13 15:00:00", "end_time": "2026-12-13 17:00:00"})
+    ], now);
+    expect(on?.title, "Practice");
+    final over = ShelfHomeTiles.nextEvent([
+      cal({"message": "Lunch", "start_time": "2026-12-13 12:00:00", "end_time": "2026-12-13 13:00:00"})
+    ], now);
+    expect(over, isNull);
+    expect(ShelfHomeTiles.eventOf(cal({"start_time": "2026-12-14"})), isNull, reason: "no title");
   });
 }

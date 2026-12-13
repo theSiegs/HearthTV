@@ -86,6 +86,7 @@ abstract final class ShelfHomeTiles {
     required bool kid,
     required bool kidMapped,
     required Set<String> kidAllowed,
+    DateTime? now,
   }) {
     if (home.status == ShelfHomeStatus.notSetUp) return const [];
     if (kid && !kidMapped) return const [];
@@ -176,7 +177,144 @@ abstract final class ShelfHomeTiles {
           faint: family.faint,
           rows: [for (final p in people) ShelfRow(p, _state(l10n, p), const [])]));
     }
+
+    if (home.person != null) tiles.addAll(_personTiles(l10n, home, lost, now ?? DateTime.now(), kid: kid));
     return tiles;
+  }
+
+  /// The profile's person's own tiles, all read only (design §3): messages, lists, calendar. Each shows only when its
+  /// provider has something of theirs; greyed with no value when it can't be read.
+  /// A kid's faces show counts and times only, never a list's name or an event's title (design §3.2).
+  static List<ShelfTileView> _personTiles(AppLocalizations l10n, ShelfHome home, bool lost, DateTime now,
+      {required bool kid}) {
+    final tiles = <ShelfTileView>[];
+
+    final waiting = home.waiting;
+    if (waiting != null) {
+      final count = int.tryParse(waiting.state);
+      if (lost || ShelfHome.unavailable(waiting) || count == null) {
+        tiles.add(ShelfTileView(ShelfKind.messages, label: l10n.shelfMessages, faint: true));
+      } else {
+        final messages = waiting.attributes["messages"];
+        tiles.add(ShelfTileView(ShelfKind.messages,
+            value: count == 0 ? l10n.shelfNoneNew : l10n.shelfNewCount(count),
+            label: l10n.shelfMessages,
+            lit: count > 0,
+            rows: [
+              // Who, and what kind of message: Pigeon never puts the words in its sensor
+              if (messages is List)
+                for (final (i, m) in messages.whereType<Map>().indexed)
+                  ShelfRow(
+                      HaEntity("${waiting.entityId}#$i", "${m["status"] ?? ""}",
+                          attributes: {"friendly_name": "${m["from"] ?? ""}"}),
+                      "${m["verb"] ?? ""}",
+                      const []),
+            ]));
+      }
+    }
+
+    if (home.listsStatus != ShelfListsStatus.missing) {
+      final lists = home.personLists;
+      if (lost || home.listsStatus == ShelfListsStatus.unavailable) {
+        tiles.add(ShelfTileView(ShelfKind.lists, label: l10n.shelfLists, faint: true));
+      } else if (lists.isNotEmpty) {
+        final readable = [
+          for (final l in lists)
+            if (l.entity != null && !ShelfHome.unavailable(l.entity!) && int.tryParse(l.entity!.state) != null) l
+        ];
+        final rows = [
+          for (final l in lists)
+            ShelfRow(HaEntity(l.entityId, l.entity?.state ?? "unavailable", attributes: {"friendly_name": l.name}),
+                l.entity == null || ShelfHome.unavailable(l.entity!)
+                    ? l10n.shelfUnavailable
+                    : l10n.shelfOpenItems(int.tryParse(l.entity!.state) ?? 0),
+                const [])
+        ];
+        if (readable.isEmpty) {
+          tiles.add(ShelfTileView(ShelfKind.lists, label: l10n.shelfLists, faint: true, rows: rows));
+        } else {
+          // The face: the list with the most open, by its own name
+          readable.sort((a, b) => int.parse(b.entity!.state).compareTo(int.parse(a.entity!.state)));
+          final top = readable.first;
+          tiles.add(ShelfTileView(ShelfKind.lists,
+              value: top.entity!.state,
+              label: kid ? l10n.shelfLists : top.name.toLowerCase(),
+              lit: int.parse(top.entity!.state) > 0,
+              rows: rows));
+        }
+      }
+    }
+
+    final calendars = home.calendars;
+    if (calendars.isNotEmpty) {
+      final readable = lost ? <HaEntity>[] : calendars.where((e) => !ShelfHome.unavailable(e)).toList();
+      final rows = [for (final c in calendars) ShelfRow(c, _eventLine(l10n, c, now), const [])];
+      if (readable.isEmpty) {
+        tiles.add(ShelfTileView(ShelfKind.calendar, label: l10n.shelfCalendar, faint: true, rows: rows));
+      } else {
+        final next = nextEvent(readable, now);
+        tiles.add(next == null
+            ? ShelfTileView(ShelfKind.calendar, value: l10n.shelfNothingComing, label: l10n.shelfCalendar, rows: rows)
+            : ShelfTileView(ShelfKind.calendar,
+                value: next.start.isAfter(now) ? _clock(next.start, next.allDay, l10n) : l10n.shelfNow,
+                label: kid ? "${l10n.shelfCalendar} · ${_when(l10n, next, now)}" : "${next.title} · ${_when(l10n, next, now)}",
+                lit: !next.start.isAfter(now),
+                rows: rows));
+      }
+    }
+    return tiles;
+  }
+
+  /// A calendar's next or current event, from its own attributes (Home Assistant keeps one per calendar).
+  static ({String title, DateTime start, DateTime end, bool allDay})? eventOf(HaEntity calendar) {
+    final start = DateTime.tryParse("${calendar.attributes["start_time"] ?? ""}");
+    final end = DateTime.tryParse("${calendar.attributes["end_time"] ?? ""}");
+    final title = calendar.attributes["message"];
+    if (start == null || title is! String || title.isEmpty) return null;
+    return (title: title, start: start, end: end ?? start, allDay: calendar.attributes["all_day"] == true);
+  }
+
+  /// The soonest of [calendars]' events that hasn't ended at [now] (one going on now first).
+  static ({String title, DateTime start, DateTime end, bool allDay})? nextEvent(List<HaEntity> calendars, DateTime now) {
+    final events = [
+      for (final c in calendars)
+        if (eventOf(c) case final e? when e.end.isAfter(now) || e.end == e.start && !e.start.isBefore(now)) e
+    ]..sort((a, b) => a.start.compareTo(b.start));
+    return events.firstOrNull;
+  }
+
+  static String _clock(DateTime t, bool allDay, AppLocalizations l10n) {
+    if (allDay) return l10n.shelfAllDay;
+    final hour = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    return "$hour:${t.minute.toString().padLeft(2, "0")}";
+  }
+
+  /// When an event is, said shortly: "now", "in 25 min", "today", "tomorrow", or its weekday.
+  static String _when(AppLocalizations l10n, ({String title, DateTime start, DateTime end, bool allDay}) e,
+      DateTime now) {
+    if (!e.start.isAfter(now)) return l10n.shelfNow;
+    final minutes = e.start.difference(now).inMinutes;
+    if (!e.allDay && minutes < 60) return l10n.shelfInMinutes(minutes < 1 ? 1 : minutes);
+    final day = DateTime(e.start.year, e.start.month, e.start.day);
+    final today = DateTime(now.year, now.month, now.day);
+    final days = day.difference(today).inDays;
+    if (days == 0) return l10n.shelfToday;
+    if (days == 1) return l10n.shelfTomorrow;
+    return const ["mon", "tue", "wed", "thu", "fri", "sat", "sun"][e.start.weekday - 1];
+  }
+
+  /// A calendar's row: its next event, or that nothing is coming.
+  static String _eventLine(AppLocalizations l10n, HaEntity calendar, DateTime now) {
+    if (ShelfHome.unavailable(calendar)) return l10n.shelfUnavailable;
+    final e = eventOf(calendar);
+    if (e == null || !(e.end.isAfter(now) || !e.start.isBefore(now))) return l10n.shelfNothingComing;
+    final soon = !e.allDay && e.start.isAfter(now) && e.start.difference(now).inMinutes < 60;
+    final at = !e.start.isAfter(now)
+        ? l10n.shelfNow
+        : soon
+            ? _when(l10n, e, now)
+            : "${_when(l10n, e, now)} ${_clock(e.start, e.allDay, l10n)}";
+    return "$at · ${e.title}";
   }
 
   static String _number(num n) => n == n.roundToDouble() ? "${n.round()}" : n.toStringAsFixed(1);

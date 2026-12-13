@@ -36,6 +36,9 @@ void main() {
     channel = MockFLauncherChannel();
     when(channel.getHaLockState()).thenAnswer((_) async => HaLockState.none);
     when(channel.shelfTier(any)).thenAnswer((_) async => "UNKNOWN");
+    when(channel.shelfPerson(any)).thenAnswer((_) async => null);
+    when(channel.shelfLists(any))
+        .thenAnswer((_) async => (missing: true, answered: false, lists: <({String entityId, String name})>[]));
     profiles = FakeProfileService(activeKey: "user:0", activeName: "Alex");
     upFromTop = 0;
   });
@@ -183,6 +186,8 @@ void main() {
         "light.den_lamp": {"s": "off", "a": {"friendly_name": "Den lamp"}},
         "switch.fireplace": {"s": "off", "a": {"friendly_name": "Fireplace"}},
         "lock.front_door": {"s": "locked", "a": {"friendly_name": "Front door"}},
+        "sensor.alex_waiting": {"s": "2", "a": {"messages": []}},
+        "sensor.sam_waiting": {"s": "5", "a": {"messages": []}},
       });
       server.areas = [
         {"area_id": "den", "name": "Den"}
@@ -191,6 +196,8 @@ void main() {
         {"ei": "light.den_lamp", "ai": "den"},
         {"ei": "switch.fireplace", "ai": "den"},
         {"ei": "lock.front_door"},
+        {"ei": "sensor.alex_waiting"},
+        {"ei": "sensor.sam_waiting"},
       ];
       when(channel.getHaConnection()).thenAnswer((_) async => (url: server.url, token: server.token));
       when(channel.shelfArea()).thenAnswer((_) async => "Den");
@@ -394,6 +401,33 @@ void main() {
       }
       expect(tile("lights"), findsNothing);
       expect(tile("my_time"), findsOneWidget);
+      await finish(tester);
+    });
+
+    testWidgets("person tiles follow the Google TV profile key: two adults each see only their own", (tester) async {
+      when(channel.shelfTier(any)).thenAnswer((_) async => "ADULT");
+      when(channel.shelfPerson("user:0")).thenAnswer((_) async => "person.alex");
+      when(channel.shelfPerson("user:10")).thenAnswer((_) async => "person.sam");
+      await pumpShelf(tester);
+      Future<void> settle() async {
+        for (var i = 0; i < 15; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump();
+        }
+      }
+
+      await waitFor(tester, tile("messages"));
+      await settle();
+      expect(find.text("2 new"), findsOneWidget);
+      final transition = profiles.switchTo("user:10", "Sam");
+      await tester.pump();
+      // At once: nothing of Alex's while Sam's are read
+      expect(find.text("2 new"), findsNothing);
+      profiles
+        ..layoutReady()
+        ..endTransition(transition);
+      await waitFor(tester, find.text("5 new"));
+      expect(find.text("2 new"), findsNothing);
       await finish(tester);
     });
 

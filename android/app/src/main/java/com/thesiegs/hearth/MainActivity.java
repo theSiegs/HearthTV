@@ -692,6 +692,16 @@ public class MainActivity extends FlutterActivity {
                 answerFrom(HaApi.EXECUTOR, result, () -> ProfileTier.of(this, profileKey).name());
             }
             case "shelfArea" -> result.success(BtProxy.area(this));
+            case "shelfPerson" -> {
+                // Whose the person tiles are: this exact profile key's person, only while its tier is ADULT or KID
+                String profileKey = call.argument("profileKey");
+                answerFrom(HaApi.EXECUTOR, result, () -> ShelfPerson.person(this, profileKey));
+            }
+            case "shelfLists" -> {
+                // The person's own lists from Docket (never another's), read with the panel's token
+                String profileKey = call.argument("profileKey");
+                answerFrom(HaApi.EXECUTOR, result, () -> ShelfPerson.lists(this, profileKey).toMap());
+            }
             case "getHaConnection" -> {
                 // For Settings' dashboard picker, which asks Home Assistant for its dashboards with the panel's token
                 if (!HaConfig.isConfigured(this)) {

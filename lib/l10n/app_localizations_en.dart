@@ -612,6 +612,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shelfRun => 'Run';
 
   @override
+  String get shelfMessages => 'messages';
+
+  @override
+  String get shelfLists => 'lists';
+
+  @override
+  String get shelfCalendar => 'calendar';
+
+  @override
+  String get shelfNoneNew => 'none new';
+
+  @override
+  String shelfNewCount(int count) {
+    return '$count new';
+  }
+
+  @override
+  String shelfOpenItems(int count) {
+    return '$count open';
+  }
+
+  @override
+  String get shelfNothingComing => 'nothing coming up';
+
+  @override
+  String get shelfNow => 'now';
+
+  @override
+  String shelfInMinutes(int minutes) {
+    return 'in $minutes min';
+  }
+
+  @override
+  String get shelfToday => 'today';
+
+  @override
+  String get shelfTomorrow => 'tomorrow';
+
+  @override
+  String get shelfAllDay => 'all day';
+
+  @override
   String shelfBrightness(int pct) {
     return 'Brightness $pct%';
   }

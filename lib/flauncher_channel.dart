@@ -723,6 +723,43 @@ class FLauncherChannel {
     }
   }
 
+  /// Whose the person tiles are for [profileKey]: its person entity id, only while Java's tier is ADULT or KID for that
+  /// exact key (null otherwise, and on any failure).
+  Future<String?> shelfPerson(String? profileKey) async {
+    try {
+      final person = await _methodChannel.invokeMethod<String>("shelfPerson", {"profileKey": profileKey});
+      return person != null && RegExp(r"^person\.[a-z0-9_]+$").hasMatch(person) ? person : null;
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// [profileKey]'s person's own lists from Docket, through Java (which passes on no one else's). [missing]: Docket
+  /// isn't installed; [answered] false: it didn't answer.
+  Future<({bool missing, bool answered, List<({String entityId, String name})> lists})> shelfLists(
+      String? profileKey) async {
+    try {
+      final answer =
+          await _methodChannel.invokeMapMethod<String, dynamic>("shelfLists", {"profileKey": profileKey});
+      final lists = answer?["lists"];
+      return (
+        missing: answer?["missing"] == true,
+        answered: answer?["answered"] == true,
+        lists: [
+          if (lists is List)
+            for (final l in lists.whereType<Map>())
+              if (l["entity_id"] is String) (entityId: l["entity_id"] as String, name: "${l["name"] ?? l["entity_id"]}")
+        ],
+      );
+    } on PlatformException {
+      return (missing: false, answered: false, lists: <({String entityId, String name})>[]);
+    } on MissingPluginException {
+      return (missing: true, answered: false, lists: <({String entityId, String name})>[]);
+    }
+  }
+
   /// The tier Java's gate gives [profileKey] now: "ADULT", "KID" or "UNKNOWN" (also on any failure).
   Future<String> shelfTier(String? profileKey) async {
     try {

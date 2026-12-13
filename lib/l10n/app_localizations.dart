@@ -1096,6 +1096,78 @@ abstract class AppLocalizations {
   /// **'Run'**
   String get shelfRun;
 
+  /// No description provided for @shelfMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'messages'**
+  String get shelfMessages;
+
+  /// No description provided for @shelfLists.
+  ///
+  /// In en, this message translates to:
+  /// **'lists'**
+  String get shelfLists;
+
+  /// No description provided for @shelfCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'calendar'**
+  String get shelfCalendar;
+
+  /// No description provided for @shelfNoneNew.
+  ///
+  /// In en, this message translates to:
+  /// **'none new'**
+  String get shelfNoneNew;
+
+  /// No description provided for @shelfNewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} new'**
+  String shelfNewCount(int count);
+
+  /// No description provided for @shelfOpenItems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} open'**
+  String shelfOpenItems(int count);
+
+  /// No description provided for @shelfNothingComing.
+  ///
+  /// In en, this message translates to:
+  /// **'nothing coming up'**
+  String get shelfNothingComing;
+
+  /// No description provided for @shelfNow.
+  ///
+  /// In en, this message translates to:
+  /// **'now'**
+  String get shelfNow;
+
+  /// No description provided for @shelfInMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'in {minutes} min'**
+  String shelfInMinutes(int minutes);
+
+  /// No description provided for @shelfToday.
+  ///
+  /// In en, this message translates to:
+  /// **'today'**
+  String get shelfToday;
+
+  /// No description provided for @shelfTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'tomorrow'**
+  String get shelfTomorrow;
+
+  /// No description provided for @shelfAllDay.
+  ///
+  /// In en, this message translates to:
+  /// **'all day'**
+  String get shelfAllDay;
+
   /// No description provided for @shelfBrightness.
   ///
   /// In en, this message translates to:

@@ -50,8 +50,13 @@ class ShelfKind {
   static const family = ShelfKind("family", 2, 2);
   static const familyKid = ShelfKind("family", 2, 1);
 
+  /// The profile's person's own: Pigeon's messages waiting, Docket's lists, their calendars (read only).
+  static const messages = ShelfKind("messages", 2, 1);
+  static const lists = ShelfKind("lists", 2, 1);
+  static const calendar = ShelfKind("calendar", 2, 1);
+
   /// Every kind, in the default order.
-  static const all = [allApps, myTime, media, lights, climate, routines, doors, family];
+  static const all = [allApps, myTime, media, lights, climate, routines, doors, family, messages, lists, calendar];
 
   static ShelfKind? byId(String id) => all.where((k) => k.id == id).firstOrNull;
 

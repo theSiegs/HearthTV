@@ -148,6 +148,10 @@ class HomeShelfState extends State<HomeShelf> {
       _kidFailures = 0;
       _tier = "UNKNOWN";
       unawaited(_home?.reset());
+      // The new person's tiles read once now, as at start; the connection stays only while the shelf is in use
+      _home
+        ?..attach()
+        ..detach();
       if (mounted) setState(() {});
     }
     _askTier();
@@ -171,6 +175,40 @@ class HomeShelfState extends State<HomeShelf> {
       setState(() => _tier = tier);
       _askKid();
     }
+    _askPerson();
+  }
+
+  int _personAsks = 0;
+
+  /// Whose the person tiles are, and their own lists: asked of Java for this exact profile key. Nothing while the
+  /// tier is UNKNOWN; a later answer for the same profile replaces an earlier one.
+  Future<void> _askPerson() async {
+    final channel = widget.channel;
+    final home = _home;
+    if (channel == null || home == null) return;
+    final key = _profileKey;
+    final ask = ++_personAsks;
+    if (_tier != "ADULT" && _tier != "KID") {
+      home.setPerson(null);
+      return;
+    }
+    String? person;
+    ({bool missing, bool answered, List<({String entityId, String name})> lists})? lists;
+    try {
+      person = await channel.shelfPerson(key);
+      if (person != null) lists = await channel.shelfLists(key);
+    } catch (err) {
+      noteFailure('shelf', err);
+      person = null;
+    }
+    if (!mounted || ask != _personAsks || key != _profileKey) return;
+    home.setPerson(person,
+        lists: lists?.lists ?? const [],
+        listsStatus: lists == null || lists.missing
+            ? ShelfListsStatus.missing
+            : lists.answered
+                ? ShelfListsStatus.ready
+                : ShelfListsStatus.unavailable);
   }
 
   ShelfHomeStatus? _lastStatus;
@@ -180,6 +218,7 @@ class HomeShelfState extends State<HomeShelf> {
     setState(() {});
     // A new connection: the tier read again too (a switch that settled meanwhile)
     final status = _home?.status;
+    // (and the person's lists asked again)
     if (status != _lastStatus && status == ShelfHomeStatus.ready) _askTier();
     _lastStatus = status;
     _askKid();
