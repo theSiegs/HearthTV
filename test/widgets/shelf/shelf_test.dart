@@ -35,6 +35,7 @@ void main() {
     when(apps.applications).thenReturn([]);
     channel = MockFLauncherChannel();
     when(channel.getHaLockState()).thenAnswer((_) async => HaLockState.none);
+    when(channel.shelfTier(any)).thenAnswer((_) async => "UNKNOWN");
     profiles = FakeProfileService(activeKey: "user:0", activeName: "Alex");
     upFromTop = 0;
   });
@@ -193,6 +194,7 @@ void main() {
       ];
       when(channel.getHaConnection()).thenAnswer((_) async => (url: server.url, token: server.token));
       when(channel.shelfArea()).thenAnswer((_) async => "Den");
+      when(channel.shelfTier(any)).thenAnswer((_) async => "ADULT");
       when(channel.shelfCall(any, any, any, any, value: anyNamed("value"))).thenAnswer((_) async => "ok");
     });
 
@@ -286,8 +288,9 @@ void main() {
 
     testWidgets("a kid sees what Hearth refused read only, with no actions to press", (tester) async {
       when(channel.getHaLockState()).thenAnswer((_) async => _kid);
+      when(channel.shelfTier(any)).thenAnswer((_) async => "KID");
       when(channel.shelfKidMay(any, any))
-          .thenAnswer((_) async => (mapped: true, allowed: {"light.den_lamp", "lock.front_door"}));
+          .thenAnswer((_) async => (mapped: true, answered: true, allowed: {"light.den_lamp", "lock.front_door"}));
       profiles.setKids(true);
       await pumpShelf(tester);
       await waitFor(tester, tile("lights"));
@@ -305,12 +308,13 @@ void main() {
 
     testWidgets("Hearth saying its kid answers changed drops the old answer and asks again", (tester) async {
       when(channel.getHaLockState()).thenAnswer((_) async => _kid);
+      when(channel.shelfTier(any)).thenAnswer((_) async => "KID");
       var asks = 0;
       when(channel.shelfKidMay(any, any)).thenAnswer((_) async {
         asks++;
         return asks == 1
-            ? (mapped: true, allowed: {"light.den_lamp"})
-            : (mapped: true, allowed: <String>{});
+            ? (mapped: true, answered: true, allowed: {"light.den_lamp"})
+            : (mapped: true, answered: true, allowed: <String>{});
       });
       profiles.setKids(true);
       await pumpShelf(tester);
@@ -333,9 +337,55 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets("a kid's ask Hearth didn't answer is asked again by itself, and the rows come back", (tester) async {
+      when(channel.getHaLockState()).thenAnswer((_) async => _kid);
+      when(channel.shelfTier(any)).thenAnswer((_) async => "KID");
+      var asks = 0;
+      when(channel.shelfKidMay(any, any)).thenAnswer((_) async {
+        asks++;
+        return asks == 1
+            ? (mapped: true, answered: false, allowed: <String>{})
+            : (mapped: true, answered: true, allowed: {"light.den_lamp"});
+      });
+      profiles.setKids(true);
+      await pumpShelf(tester);
+      await waitFor(tester, tile("lights"));
+      Future<void> settle() async {
+        for (var i = 0; i < 10; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump();
+        }
+      }
+
+      await settle();
+      expect(asks, 1);
+      // The first retry is 2 s later, with no profile switch
+      await tester.pump(const Duration(seconds: 3));
+      await settle();
+      expect(asks, 2);
+      await tester.tap(tile("lights"));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("shelf_action_light.den_lamp_turn_on_")), findsOneWidget);
+      await finish(tester);
+    });
+
+    testWidgets("a profile Java's gate calls UNKNOWN draws all apps only", (tester) async {
+      when(channel.shelfTier(any)).thenAnswer((_) async => "UNKNOWN");
+      await pumpShelf(tester);
+      for (var i = 0; i < 30; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      expect(tile("all_apps"), findsOneWidget);
+      expect(tile("lights"), findsNothing);
+      expect(tile("family"), findsNothing);
+      await finish(tester);
+    });
+
     testWidgets("a kid Hearth hasn't mapped gets no Home Assistant tiles", (tester) async {
       when(channel.getHaLockState()).thenAnswer((_) async => _kid);
-      when(channel.shelfKidMay(any, any)).thenAnswer((_) async => (mapped: false, allowed: <String>{}));
+      when(channel.shelfTier(any)).thenAnswer((_) async => "KID");
+      when(channel.shelfKidMay(any, any)).thenAnswer((_) async => (mapped: false, answered: true, allowed: <String>{}));
       profiles.setKids(true);
       await pumpShelf(tester);
       for (var i = 0; i < 30; i++) {
@@ -375,6 +425,7 @@ void main() {
   group("moving a tile", () {
     testWidgets("an adult holds OK, moves it with the arrows and OK drops it: the order is saved", (tester) async {
       when(channel.getHaLockState()).thenAnswer((_) async => _kid);
+      when(channel.shelfTier(any)).thenAnswer((_) async => "KID");
       await pumpShelf(tester);
       node(tester, "all_apps").requestFocus();
       await tester.pumpAndSettle();
@@ -399,6 +450,7 @@ void main() {
 
     testWidgets("in a kids profile it needs the parent PIN: none set, nothing moves", (tester) async {
       when(channel.getHaLockState()).thenAnswer((_) async => _kid);
+      when(channel.shelfTier(any)).thenAnswer((_) async => "KID");
       profiles.setKids(true);
       await pumpShelf(tester);
       node(tester, "all_apps").requestFocus();

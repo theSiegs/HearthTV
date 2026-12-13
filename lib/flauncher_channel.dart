@@ -704,19 +704,34 @@ class FLauncherChannel {
 
   /// For a kid's shelf: whether the profile is in Hearth's people map, and which of [entityIds] Hearth's rule lets
   /// the kid act on now. Fails closed: anything unreadable is not mapped and nothing allowed.
-  Future<({bool mapped, Set<String> allowed})> shelfKidMay(String? profileKey, List<String> entityIds) async {
+  /// [answered] is false when Hearth didn't answer (asked again later), not "nothing is allowed".
+  Future<({bool mapped, bool answered, Set<String> allowed})> shelfKidMay(
+      String? profileKey, List<String> entityIds) async {
     try {
       final answer = await _methodChannel.invokeMapMethod<String, dynamic>(
           "shelfKidMay", {"profileKey": profileKey, "entityIds": entityIds});
       final allowed = answer?["allowed"];
       return (
         mapped: answer?["mapped"] == true,
+        answered: answer?["answered"] == true,
         allowed: allowed is Map ? {for (final e in allowed.entries) if (e.value == true) e.key as String} : <String>{},
       );
     } on PlatformException {
-      return (mapped: false, allowed: <String>{});
+      return (mapped: false, answered: false, allowed: <String>{});
     } on MissingPluginException {
-      return (mapped: false, allowed: <String>{});
+      return (mapped: false, answered: false, allowed: <String>{});
+    }
+  }
+
+  /// The tier Java's gate gives [profileKey] now: "ADULT", "KID" or "UNKNOWN" (also on any failure).
+  Future<String> shelfTier(String? profileKey) async {
+    try {
+      final tier = await _methodChannel.invokeMethod<String>("shelfTier", {"profileKey": profileKey});
+      return const {"ADULT", "KID"}.contains(tier) ? tier! : "UNKNOWN";
+    } on PlatformException {
+      return "UNKNOWN";
+    } on MissingPluginException {
+      return "UNKNOWN";
     }
   }
 

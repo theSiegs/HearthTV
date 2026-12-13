@@ -1730,6 +1730,9 @@ final class Household {
     static void pressNotice(Context context, String person, String item, long at, int index) {
         Context app = context.getApplicationContext();
         sContext = app;
+        // Who pressed, and when: a kid's or an unknown profile's press goes through the shelf's gate (ShelfGate.notice)
+        long pressedAt = android.os.SystemClock.elapsedRealtime();
+        String profileKey = LauncherAccessibilityService.getActiveProfileKey(app);
         EXEC.execute(() -> {
             HouseholdLog log = noticeLog(app);
             HouseholdNotices.Notice n = HouseholdNotices.parse(log.get(HouseholdNotices.KIND, person, item));
@@ -1742,6 +1745,30 @@ final class Household {
             }
             long now = System.currentTimeMillis();
             boolean mine = log == LOCAL_NOTICES || n.writer.equals(store(app).tvId());
+            boolean adult = ProfileTier.of(app, profileKey) == ProfileTier.Tier.ADULT;
+            if (!adult) {
+                // Hearth's yes for what the button names, asked here; with no Home Assistant here, it isn't handed
+                // to the TV that received it either, which couldn't tell who pressed
+                if (!HaConfig.isConfigured(app)) {
+                    Log.i(TAG, "A notification's button pressed outside an adult's profile, with no Home Assistant here");
+                    return;
+                }
+                HouseholdNotices.Action action = n.actions.get(index);
+                HaApi.EXECUTOR.execute(() -> {
+                    ShelfGate.Refusal refusal = ShelfGate.notice(ShelfGate.port(app, profileKey), pressedAt,
+                            action.service, action.dataObject());
+                    if (refusal != null) {
+                        Log.i(TAG, "A notification's button refused: " + refusal);
+                        return;
+                    }
+                    EXEC.execute(() -> {
+                        HouseholdLog after = noticeLog(app);
+                        after.delete(HouseholdNotices.KIND, person, item, System.currentTimeMillis());
+                        noticesChanged(app, after);
+                    });
+                });
+                return;
+            }
             if (mine || HaConfig.isConfigured(app)) {
                 log.delete(HouseholdNotices.KIND, person, item, now);
                 noticesChanged(app, log);

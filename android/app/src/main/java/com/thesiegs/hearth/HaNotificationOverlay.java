@@ -293,9 +293,15 @@ final class HaNotificationOverlay {
     private void run(JSONObject action) {
         // A Hearth integration notice's button has no service: its card always has onAction
         if (!action.optString("service").contains(".")) return;
-        String[] service = action.optString("service").split("\\.", 2);
+        String service = action.optString("service");
         JSONObject data = action.optJSONObject("data");
-        HaApi.EXECUTOR.execute(() -> HaApi.callService(mService, service[0], service[1], data));
+        // Through the shelf's gate: a kid's or an unknown profile's press only with Hearth's yes for what it names
+        long pressedAt = android.os.SystemClock.elapsedRealtime();
+        String profileKey = LauncherAccessibilityService.getActiveProfileKey(mService);
+        HaApi.EXECUTOR.execute(() -> {
+            ShelfGate.Refusal refusal = ShelfGate.notice(ShelfGate.port(mService, profileKey), pressedAt, service, data);
+            if (refusal != null) android.util.Log.i("HearthNotice", "A notice's button refused: " + refusal);
+        });
     }
 
     private Drawable buttonBackground(int accent) {

@@ -210,14 +210,13 @@ final class ButtonMapper {
             }
             case "ha": {
                 // A Home Assistant entity: toggled, or turned on for scenes and scripts
-                String[] parts = haCall(target);
-                if (parts == null) return;
+                // Through the shelf's gate: a kid's or an unknown profile's press only with Hearth's yes
+                if (haCall(target) == null) return;
+                long pressedAt = android.os.SystemClock.elapsedRealtime();
+                String profileKey = LauncherAccessibilityService.getActiveProfileKey(service);
                 HaApi.EXECUTOR.execute(() -> {
-                    try {
-                        HaApi.callService(service, parts[0], parts[1], new JSONObject().put("entity_id", target));
-                    } catch (JSONException e) {
-                        Log.w(TAG, "Couldn't call Home Assistant for " + target, e);
-                    }
+                    ShelfGate.Refusal refusal = ShelfGate.remote(ShelfGate.port(service, profileKey), pressedAt, target);
+                    if (refusal != null) Log.i(TAG, "A mapped button's Home Assistant call refused: " + refusal);
                 });
                 return;
             }

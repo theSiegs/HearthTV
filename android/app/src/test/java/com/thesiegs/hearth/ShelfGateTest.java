@@ -24,15 +24,15 @@ public class ShelfGateTest {
 
     @Test
     public void anUnknownTierActsOnNothing() {
-        assertEquals(Refusal.TIER, ShelfGate.precheck(Tier.UNKNOWN, true, "light", "toggle", "light.den"));
-        assertEquals(Refusal.TIER, ShelfGate.precheck(null, true, "light", "toggle", "light.den"));
+        assertEquals(Refusal.TIER, ShelfGate.precheck(Tier.UNKNOWN, true, "light", "turn_on", "light.den"));
+        assertEquals(Refusal.TIER, ShelfGate.precheck(null, true, "light", "turn_on", "light.den"));
     }
 
     @Test
     public void anAdultMayCallWhatTheWhitelistHas() {
-        assertNull(ShelfGate.precheck(Tier.ADULT, false, "light", "toggle", "light.den"));
+        assertNull(ShelfGate.precheck(Tier.ADULT, false, "light", "turn_on", "light.den"));
         assertNull(ShelfGate.precheck(Tier.ADULT, false, "lock", "unlock", "lock.front_door"));
-        assertNull(ShelfGate.precheck(Tier.ADULT, false, "input_boolean", "toggle", "input_boolean.guests"));
+        assertNull(ShelfGate.precheck(Tier.ADULT, false, "input_boolean", "turn_on", "input_boolean.guests"));
     }
 
     @Test
@@ -50,7 +50,7 @@ public class ShelfGateTest {
     @Test
     public void aServiceOffItsDomainsListIsRefused() {
         assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.ADULT, false, "light", "turn_off_all", "light.den"));
-        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.KID, true, "input_boolean", "toggle",
+        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.KID, true, "input_boolean", "turn_on",
                 "input_boolean.guests"));
         assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.KID, true, "media_player", "play_media",
                 "media_player.den"));
@@ -58,18 +58,18 @@ public class ShelfGateTest {
 
     @Test
     public void theEntityMustBeOneIdOfTheCallsOwnDomain() {
-        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.ADULT, false, "light", "toggle", "switch.den"));
-        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.ADULT, false, "light", "toggle", null));
-        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.ADULT, false, "light", "toggle", "light."));
-        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.ADULT, false, "light", "toggle",
+        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.ADULT, false, "light", "turn_on", "switch.den"));
+        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.ADULT, false, "light", "turn_on", null));
+        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.ADULT, false, "light", "turn_on", "light."));
+        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.ADULT, false, "light", "turn_on",
                 "light.den,light.hall"));
-        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.ADULT, false, "light", "toggle", "all"));
+        assertEquals(Refusal.NOT_ALLOWED, ShelfGate.precheck(Tier.ADULT, false, "light", "turn_on", "all"));
     }
 
     @Test
     public void aKidNotInHearthsPeopleMapIsRefused() {
-        assertEquals(Refusal.NOT_MAPPED, ShelfGate.precheck(Tier.KID, false, "light", "toggle", "light.den"));
-        assertNull(ShelfGate.precheck(Tier.KID, true, "light", "toggle", "light.den"));
+        assertEquals(Refusal.NOT_MAPPED, ShelfGate.precheck(Tier.KID, false, "light", "turn_on", "light.den"));
+        assertNull(ShelfGate.precheck(Tier.KID, true, "light", "turn_on", "light.den"));
     }
 
     @Test
@@ -161,12 +161,26 @@ public class ShelfGateTest {
 
     @Test
     public void aKidsMediaWaitsWhileHearthHoldsTheirScreen() {
-        assertFalse(ShelfGate.kidMediaHeld("media_player", false, false, false));
-        assertTrue(ShelfGate.kidMediaHeld("media_player", true, false, false));
-        assertTrue(ShelfGate.kidMediaHeld("media_player", false, true, false));
-        assertTrue(ShelfGate.kidMediaHeld("media_player", false, false, true));
+        assertFalse(ShelfGate.kidMediaHeld("media_player", true, false, false, false));
+        assertTrue(ShelfGate.kidMediaHeld("media_player", true, true, false, false));
+        assertTrue(ShelfGate.kidMediaHeld("media_player", true, false, true, false));
+        assertTrue(ShelfGate.kidMediaHeld("media_player", true, false, false, true));
+        // No word from Hearth today: held, never let go on no information
+        assertTrue(ShelfGate.kidMediaHeld("media_player", false, false, false, false));
         // Lights and the rest aren't screen time
-        assertFalse(ShelfGate.kidMediaHeld("light", true, true, true));
+        assertFalse(ShelfGate.kidMediaHeld("light", false, true, true, true));
+    }
+
+    @Test
+    public void aKidsListHasOnlyWhatTheirTilesDraw() {
+        for (String[] call : new String[][]{{"light", "toggle"}, {"switch", "toggle"}, {"fan", "toggle"},
+                {"media_player", "media_play"}, {"media_player", "media_pause"}, {"lock", "open"},
+                {"cover", "set_cover_position"}}) {
+            assertEquals(call[0] + "." + call[1], Refusal.NOT_ALLOWED,
+                    ShelfGate.precheck(Tier.KID, true, call[0], call[1], call[0] + ".den"));
+        }
+        assertNull(ShelfGate.precheck(Tier.KID, true, "light", "turn_off", "light.den"));
+        assertNull(ShelfGate.precheck(Tier.KID, true, "media_player", "media_play_pause", "media_player.den"));
     }
 
     private static void assertAllRefused(Map<String, Boolean> answer) {

@@ -664,9 +664,11 @@ public class MainActivity extends FlutterActivity {
                 String service = call.argument("service");
                 String entityId = call.argument("entityId");
                 Object value = call.argument("value");
+                // The press's time: a call still queued 5 s later is dropped, not run late
+                long pressedAt = android.os.SystemClock.elapsedRealtime();
                 answerFrom(HaApi.EXECUTOR, result, () -> {
                     ShelfGate.Refusal refusal = domain == null || service == null ? ShelfGate.Refusal.NOT_ALLOWED
-                            : ShelfGate.call(this, profileKey, domain, service, entityId, value);
+                            : ShelfGate.call(this, profileKey, pressedAt, domain, service, entityId, value);
                     return refusal == null ? "ok" : refusal.name();
                 });
             }
@@ -675,12 +677,19 @@ public class MainActivity extends FlutterActivity {
                 String profileKey = call.argument("profileKey");
                 List<String> ids = call.argument("entityIds");
                 answerFrom(HaApi.EXECUTOR, result, () -> {
+                    ShelfGate.Asked asked = ShelfGate.kidMay(this, profileKey, ids == null ? new ArrayList<>() : ids);
                     Map<String, Object> answer = new HashMap<>();
                     answer.put("mapped", ShelfGate.mapped(this, profileKey));
-                    answer.put("allowed", new HashMap<>(ShelfGate.kidMay(this, profileKey,
-                            ids == null ? new ArrayList<>() : ids)));
+                    // False: Hearth didn't answer (asked again later), not "nothing is allowed"
+                    answer.put("answered", asked.answered);
+                    answer.put("allowed", new HashMap<>(asked.allowed));
                     return answer;
                 });
+            }
+            case "shelfTier" -> {
+                // What the shelf draws: ADULT, KID or UNKNOWN (all apps only), as the gate will judge it
+                String profileKey = call.argument("profileKey");
+                answerFrom(HaApi.EXECUTOR, result, () -> ProfileTier.of(this, profileKey).name());
             }
             case "shelfArea" -> result.success(BtProxy.area(this));
             case "getHaConnection" -> {

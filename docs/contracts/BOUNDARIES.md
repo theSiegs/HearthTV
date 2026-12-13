@@ -52,8 +52,8 @@ shelf stages not built yet; today the shelf holds all apps, a kid's my time, and
 
 | Provider | What the shelf consumes | Not installed | Unavailable |
 | --- | --- | --- | --- |
-| Home Assistant | the panel's address and token; non-admin registry lists (`config/area_registry/list`, `config/device_registry/list`, `config/entity_registry/list_for_display`) and `subscribe_entities` over WebSocket to draw; every action through Java's `shelfCall` (ShelfGate) over REST | all apps (+ my time for a kid) only | HA tiles greyed; no actions |
-| Hearth | the kid's time and holds (the time pill's source); `hearth.kid_may_control` (Hearth's kid-controls contract), asked on attach and again for each kid call; the state document's `people` map and `bluetooth_proxy.area` | no my time; kids get no controls; no room tiles | my time greyed with no value, or gone; kids read-only (any failure, `ready: false` or more than 5 s) |
+| Home Assistant | the panel's address and token; non-admin registry lists (`config/area_registry/list`, `config/device_registry/list`, `config/entity_registry/list_for_display`) and `subscribe_entities` over WebSocket to draw; every action through Java's `shelfCall` (ShelfGate) over REST; Java reads the same registry lists itself for a kid's room check | all apps (+ my time for a kid) only | HA tiles greyed; no actions |
+| Hearth | the kid's time and holds (the time pill's source); `hearth.kid_may_control` (Hearth's kid-controls contract), asked on attach, again after `hearth_kid_controls_changed` (subscribed while the shelf is in use), and for each kid press (the shelf, the remote's mapped buttons, notices' buttons); the state document's `people` map and `bluetooth_proxy.area` | no my time; kids get no controls; no room tiles | my time greyed with no value, or gone; kids read-only (any failure, `ready: false` or more than 5 s) |
 | Mantel | *later:* `sensor.household_timers_<area>`, ember switches | no embers tile | embers greyed |
 | Docket | *later:* `docket.lists`, `docket.may` (lists/2) | no lists tile | lists greyed, no check-off |
 | Pigeon | *later:* `sensor.<person>_waiting` | no messages tile | greyed, no count |

@@ -35,6 +35,32 @@ public class ProfileTierTest {
     }
 
     @Test
+    public void aKidsUserStoppedWhileTheirKeyIsStillStoredIsUnknown() {
+        // The running user is the owner's again, but the stored active key still says the kid
+        assertEquals(Tier.UNKNOWN, ProfileTier.decide(KID_KEY, KID_KEY, ADULT_A, OWNER, OWNER, false, false));
+        // Two users running, or quiet mode unreadable: activeSerial gives UNKNOWN
+        assertEquals(Tier.UNKNOWN,
+                ProfileTier.decide(KID_KEY, KID_KEY, null, ProfileUsers.UNKNOWN, OWNER, null, false));
+    }
+
+    @Test
+    public void twoAdultsInTheOwnersUserAcrossASwitch() {
+        // A is on: B's stale key is refused, A's is ADULT
+        assertEquals(Tier.UNKNOWN, ProfileTier.decide(ADULT_B, ADULT_A, ADULT_A, OWNER, OWNER, false, false));
+        assertEquals(Tier.ADULT, ProfileTier.decide(ADULT_A, ADULT_A, ADULT_A, OWNER, OWNER, false, false));
+        // B picked: nobody is ADULT until the switch has started
+        ProfileTier.switchStarted(1_000);
+        boolean pending = ProfileTier.switchPending(1_500);
+        assertEquals(Tier.UNKNOWN, ProfileTier.decide(ADULT_A, ADULT_A, ADULT_A, OWNER, OWNER, false, pending));
+        assertEquals(Tier.UNKNOWN, ProfileTier.decide(ADULT_B, ADULT_B, ADULT_B, OWNER, OWNER, false, pending));
+        // startProfile: B is ADULT, A's key no longer is
+        ProfileTier.switchEnded();
+        pending = ProfileTier.switchPending(2_000);
+        assertEquals(Tier.ADULT, ProfileTier.decide(ADULT_B, ADULT_B, ADULT_B, OWNER, OWNER, false, pending));
+        assertEquals(Tier.UNKNOWN, ProfileTier.decide(ADULT_A, ADULT_B, ADULT_B, OWNER, OWNER, false, pending));
+    }
+
+    @Test
     public void anythingUncertainIsUnknown() {
         // A switch under way
         assertEquals(Tier.UNKNOWN, ProfileTier.decide(ADULT_A, ADULT_A, ADULT_A, OWNER, OWNER, false, true));

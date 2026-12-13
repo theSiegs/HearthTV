@@ -85,6 +85,16 @@ class HomeShelfState extends State<HomeShelf> {
   String _kidAskedFor = "";
   String? _profileKey;
 
+  /// Java's tier for this profile ("ADULT", "KID", "UNKNOWN"): the Home Assistant tiles are drawn by it, and an unknown
+  /// one (not answered yet, mid-switch, a profile that is neither) draws none (design §6).
+  String _tier = "UNKNOWN";
+  int _tierAsks = 0;
+
+  /// A kid's ask Hearth didn't answer is asked again after these, then every last one (§8: back by itself).
+  static const kidRetryDelays = [Duration(seconds: 2), Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 30)];
+  Timer? _kidRetry;
+  int _kidFailures = 0;
+
   /// The cursor (row, column) the arrows keep inside the shelf (design §5).
   int _cursorRow = 0;
   int _cursorColumn = 0;
@@ -98,6 +108,7 @@ class HomeShelfState extends State<HomeShelf> {
     _profiles?.addListener(_onProfile);
     _timer = Timer.periodic(widget.refreshEvery, (_) => _load());
     _load();
+    _askTier();
     final channel = widget.channel;
     if (channel != null) {
       _home = ShelfHome(connection: channel.getHaConnection, area: channel.shelfArea)..addListener(_onHome);
@@ -113,6 +124,7 @@ class HomeShelfState extends State<HomeShelf> {
     FLauncherChannel.haStateVersion.removeListener(_load);
     _profiles?.removeListener(_onProfile);
     _timer?.cancel();
+    _kidRetry?.cancel();
     _home?.removeListener(_onHome);
     _home?.dispose();
     for (final node in _nodes.values) {
@@ -132,14 +144,44 @@ class HomeShelfState extends State<HomeShelf> {
       _kidMapped = false;
       _kidAllowed = const {};
       _kidAskedFor = "";
+      _kidRetry?.cancel();
+      _kidFailures = 0;
+      _tier = "UNKNOWN";
       unawaited(_home?.reset());
       if (mounted) setState(() {});
     }
+    _askTier();
   }
+
+  /// Java's tier for the profile now; a later answer for the same profile replaces an earlier one.
+  Future<void> _askTier() async {
+    final channel = widget.channel;
+    if (channel == null) return;
+    final key = _profileKey;
+    final ask = ++_tierAsks;
+    String tier;
+    try {
+      tier = await channel.shelfTier(key);
+    } catch (err) {
+      noteFailure('shelf', err);
+      tier = "UNKNOWN";
+    }
+    if (!mounted || ask != _tierAsks || key != _profileKey) return;
+    if (tier != _tier) {
+      setState(() => _tier = tier);
+      _askKid();
+    }
+  }
+
+  ShelfHomeStatus? _lastStatus;
 
   void _onHome() {
     if (!mounted) return;
     setState(() {});
+    // A new connection: the tier read again too (a switch that settled meanwhile)
+    final status = _home?.status;
+    if (status != _lastStatus && status == ShelfHomeStatus.ready) _askTier();
+    _lastStatus = status;
     _askKid();
   }
 
@@ -147,7 +189,7 @@ class HomeShelfState extends State<HomeShelf> {
   Future<void> _askKid() async {
     final home = _home;
     final channel = widget.channel;
-    if (home == null || channel == null || !(_profiles?.isKidsProfile ?? false)) return;
+    if (home == null || channel == null || _tier != "KID") return;
     if (home.status != ShelfHomeStatus.ready) return;
     final ids = {...home.room, ...home.doors.map((e) => e.entityId)}.toList()..sort();
     final key = _profileKey;
@@ -161,14 +203,27 @@ class HomeShelfState extends State<HomeShelf> {
       _kidMapped = answer.mapped;
       _kidAllowed = answer.allowed;
     });
+    _kidRetry?.cancel();
+    if (answer.answered) {
+      _kidFailures = 0;
+      return;
+    }
+    // Hearth didn't answer: read only for now, asked again by itself
+    final delay = kidRetryDelays[_kidFailures.clamp(0, kidRetryDelays.length - 1)];
+    _kidFailures++;
+    _kidRetry = Timer(delay, () {
+      if (!mounted || _kidAskedFor != asked) return;
+      _kidAskedFor = "";
+      _askKid();
+    });
   }
 
   /// The Home Assistant tiles now, for this profile.
   List<ShelfTileView> _homeTiles(BuildContext context) {
     final home = _home;
-    if (home == null) return const [];
+    if (home == null || (_tier != "ADULT" && _tier != "KID")) return const [];
     return ShelfHomeTiles.build(AppLocalizations.of(context)!, home,
-        kid: _profiles?.isKidsProfile ?? false, kidMapped: _kidMapped, kidAllowed: _kidAllowed);
+        kid: _tier == "KID", kidMapped: _kidMapped, kidAllowed: _kidAllowed);
   }
 
   Future<void> _load() async {

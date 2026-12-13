@@ -29,6 +29,9 @@ import javax.net.ssl.SSLSocketFactory;
 final class HaEvents implements HaEventSession.Link {
     private static final String TAG = "HearthHaEvents";
     private static final int MAX_FRAME_BYTES = 1024 * 1024;
+    /** A registry list (the shelf's room check): a house's device list can pass 1 MiB. */
+    static final int MAX_REGISTRY_BYTES = 16 * 1024 * 1024;
+    private int mMaxFrame = MAX_FRAME_BYTES;
 
     private final Socket mSocket;
     private final InputStream mIn;
@@ -197,6 +200,11 @@ final class HaEvents implements HaEventSession.Link {
         return null;
     }
 
+    /** Lets this connection's answers be as large as a registry list (the shelf's room check). */
+    void allowRegistrySize() {
+        mMaxFrame = MAX_REGISTRY_BYTES;
+    }
+
     void disconnect() {
         closeSocket();
     }
@@ -298,7 +306,7 @@ final class HaEvents implements HaEventSession.Link {
                 length = 0;
                 for (int i = 0; i < 8; i++) length = (length << 8) | readByte();
             }
-            if (length > MAX_FRAME_BYTES || message.size() + length > MAX_FRAME_BYTES) throw new IOException("too big");
+            if (length > mMaxFrame || message.size() + length > mMaxFrame) throw new IOException("too big");
             byte[] mask = (b1 & 0x80) != 0 ? readBytes(4) : null;
             byte[] payload = readBytes((int) length);
             if (mask != null) for (int i = 0; i < payload.length; i++) payload[i] ^= mask[i % 4];
