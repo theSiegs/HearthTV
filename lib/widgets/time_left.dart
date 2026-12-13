@@ -58,6 +58,29 @@ String? timeLeftLine(AppLocalizations l10n, HaTimeView time, String Function(Dat
   return limited.isEmpty ? null : _categoryLine(l10n, limited.first);
 }
 
+/// The pill's line: what holds the kid now, when something does (a pause first, then bedtime, school time or a lock,
+/// as the time's up card orders them), else today's time ([timeLeftLine]). Minutes left mean nothing during bedtime,
+/// so they never show then. Null when there's nothing to say.
+({IconData icon, String text})? pillLine(AppLocalizations l10n, HaLockState state, String Function(DateTime) clock) {
+  String withUntil(String what, DateTime? until) => until == null ? what : l10n.timeLeftHeldUntil(what, clock(until));
+  if (state.paused) {
+    return (icon: Icons.pause_circle_outline, text: withUntil(l10n.timeLeftHeldPaused, state.pauseUntil));
+  }
+  final kind = state.lockKind;
+  if (kind != null) {
+    final (IconData icon, String what) = switch (kind) {
+      HaLockKind.bedtime => (Icons.nightlight_round, l10n.timeLeftHeldBedtime),
+      HaLockKind.schoolTime => (Icons.school_outlined, l10n.timeLeftHeldSchoolTime),
+      HaLockKind.pause => (Icons.pause_circle_outline, l10n.timeLeftHeldPaused),
+      HaLockKind.other => (Icons.lock_outline, l10n.timeLeftHeldLocked),
+    };
+    return (icon: icon, text: withUntil(what, state.lockUntil));
+  }
+  final time = state.time;
+  final line = time == null ? null : timeLeftLine(l10n, time, clock);
+  return line == null ? null : (icon: Icons.hourglass_bottom, text: line);
+}
+
 String _categoryLine(AppLocalizations l10n, HaCategoryTime category) =>
     category.text ?? l10n.timeLeftCategory(category.name, timeLength(l10n, category.left ?? 0));
 
@@ -141,6 +164,9 @@ class TimeLeftPill extends StatefulWidget {
   /// How often it's read again anyway (minutes go by without a new word now and then).
   final Duration refreshEvery;
 
+  /// Set to whether the pill shows, so the top bar can make room for it.
+  final ValueNotifier<bool>? showing;
+
   const TimeLeftPill({
     super.key,
     required this.channel,
@@ -148,6 +174,7 @@ class TimeLeftPill extends StatefulWidget {
     this.profile,
     this.appName,
     this.refreshEvery = const Duration(minutes: 1),
+    this.showing,
   });
 
   @override
@@ -183,6 +210,12 @@ class _TimeLeftPillState extends State<TimeLeftPill> {
     super.dispose();
   }
 
+  void _tellShowing(bool shows) {
+    final showing = widget.showing;
+    if (showing == null || showing.value == shows) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => showing.value = shows);
+  }
+
   Future<void> _load() async {
     final read = ++_reads;
     try {
@@ -197,8 +230,11 @@ class _TimeLeftPillState extends State<TimeLeftPill> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final time = _state.time;
-    final line = time == null ? null : timeLeftLine(l10n, time, (at) => clockTime(context, at));
-    if (!_state.paired || !_state.kids || time == null || line == null) return const SizedBox.shrink();
+    final line = pillLine(l10n, _state, (at) => clockTime(context, at));
+    final bool shows = _state.paired && _state.kids && line != null;
+    _tellShowing(shows);
+    if (!shows) return const SizedBox.shrink();
+    final bool held = line.icon != Icons.hourglass_bottom;
     return Padding(
       padding: const EdgeInsets.only(right: 12),
       child: FocusableTap(
@@ -211,10 +247,11 @@ class _TimeLeftPillState extends State<TimeLeftPill> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.hourglass_bottom, size: 20, color: Colors.white),
+              Icon(line.icon, key: const Key("time_left_icon"), size: 20, color: Colors.white),
               const SizedBox(width: 8),
-              Text(line, key: const Key("time_left_line"), style: _textStyle),
-              if (time.hasExtra || _state.allowedUntil.isNotEmpty || _state.allowEnds.isNotEmpty) ...[
+              Text(line.text, key: const Key("time_left_line"), style: _textStyle),
+              if (!held &&
+                  ((time?.hasExtra ?? false) || _state.allowedUntil.isNotEmpty || _state.allowEnds.isNotEmpty)) ...[
                 const SizedBox(width: 6),
                 const Icon(Icons.add_circle_outline, key: Key("time_left_extra"), size: 18, color: Colors.white70),
               ],

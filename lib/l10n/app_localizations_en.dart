@@ -3892,6 +3892,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timeLeftNone => 'No time left today';
 
   @override
+  String get timeLeftHeldBedtime => 'Bedtime';
+
+  @override
+  String get timeLeftHeldSchoolTime => 'School time';
+
+  @override
+  String get timeLeftHeldPaused => 'Paused';
+
+  @override
+  String get timeLeftHeldLocked => 'Locked';
+
+  @override
+  String timeLeftHeldUntil(String what, String time) {
+    return '$what until $time';
+  }
+
+  @override
   String timeLeftBonusOnly(String left) {
     return '$left bonus left';
   }

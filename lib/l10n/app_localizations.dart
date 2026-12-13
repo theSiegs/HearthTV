@@ -6477,6 +6477,36 @@ abstract class AppLocalizations {
   /// **'No time left today'**
   String get timeLeftNone;
 
+  /// Kid's time pill in the top bar during bedtime (instead of the minutes left)
+  ///
+  /// In en, this message translates to:
+  /// **'Bedtime'**
+  String get timeLeftHeldBedtime;
+
+  /// Kid's time pill in the top bar during school time
+  ///
+  /// In en, this message translates to:
+  /// **'School time'**
+  String get timeLeftHeldSchoolTime;
+
+  /// Kid's time pill in the top bar while screens are paused
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get timeLeftHeldPaused;
+
+  /// Kid's time pill in the top bar while something else locks the screens
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get timeLeftHeldLocked;
+
+  /// Kid's time pill: what holds the kid and when it ends, e.g. 'Bedtime until 7:00 AM'
+  ///
+  /// In en, this message translates to:
+  /// **'{what} until {time}'**
+  String timeLeftHeldUntil(String what, String time);
+
   /// Home screen top bar and time detail: only bonus time is left today; {left} is a length
   ///
   /// In en, this message translates to:

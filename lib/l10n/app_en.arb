@@ -4821,6 +4821,19 @@
         }
     },
     "timeLeftNone": "No time left today",
+    "timeLeftHeldBedtime": "Bedtime",
+    "@timeLeftHeldBedtime": {"description": "Kid's time pill in the top bar during bedtime (instead of the minutes left)"},
+    "timeLeftHeldSchoolTime": "School time",
+    "@timeLeftHeldSchoolTime": {"description": "Kid's time pill in the top bar during school time"},
+    "timeLeftHeldPaused": "Paused",
+    "@timeLeftHeldPaused": {"description": "Kid's time pill in the top bar while screens are paused"},
+    "timeLeftHeldLocked": "Locked",
+    "@timeLeftHeldLocked": {"description": "Kid's time pill in the top bar while something else locks the screens"},
+    "timeLeftHeldUntil": "{what} until {time}",
+    "@timeLeftHeldUntil": {
+        "description": "Kid's time pill: what holds the kid and when it ends, e.g. 'Bedtime until 7:00 AM'",
+        "placeholders": {"what": {"type": "String", "example": "Bedtime"}, "time": {"type": "String", "example": "7:00 AM"}}
+    },
     "@timeLeftNone": {
         "description": "Home screen top bar and time detail: today's time is used up"
     },

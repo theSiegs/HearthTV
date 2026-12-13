@@ -41,7 +41,11 @@ String _weekday(String locale, DateTime date) {
 class WeatherStatusBarWidget extends StatelessWidget {
   final FocusNode? focusNode;
 
-  const WeatherStatusBarWidget({super.key, this.focusNode});
+  /// Just the temperature, no rain or snow warning: the top bar is short of room (a kid's time pill shows). The
+  /// warning still shows with the forecast when the pill is focused.
+  final bool compact;
+
+  const WeatherStatusBarWidget({super.key, this.focusNode, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +64,7 @@ class WeatherStatusBarWidget extends StatelessWidget {
             final weather = weatherService.weatherData;
             if (weather == null) return const SizedBox.shrink();
 
-            final bool isWarning = showWarnings && weather.hasWarning;
+            final bool isWarning = showWarnings && !compact && weather.hasWarning;
             final icon = weather.getConditionIcon();
             final tempText = weather.formatTemperature(useFahrenheit: useFahrenheit);
             final localizations = AppLocalizations.of(context)!;
