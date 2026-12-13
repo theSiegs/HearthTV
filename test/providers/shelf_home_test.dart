@@ -1,0 +1,240 @@
+import 'package:flauncher/l10n/app_localizations_en.dart';
+import 'package:flauncher/providers/shelf_home.dart';
+import 'package:flauncher/widgets/shelf/home_tiles.dart';
+import 'package:flauncher/widgets/shelf/shelf_layout.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../ha_fake_server.dart';
+
+Future<void> until(bool Function() condition, {String? reason}) async {
+  for (var i = 0; i < 300; i++) {
+    if (condition()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  fail("timed out waiting${reason == null ? "" : " for $reason"}");
+}
+
+Map<String, Object?> st(String s, [Map<String, Object?> a = const {}]) => {"s": s, "a": a};
+
+void main() {
+  final l10n = AppLocalizationsEn();
+  late HaFakeServer server;
+  late ShelfHome home;
+  var area = "Den";
+  var connected = true;
+
+  setUp(() async {
+    area = "Den";
+    connected = true;
+    server = await HaFakeServer.start(states: {
+      "light.den_lamp": st("on", {"friendly_name": "Den lamp"}),
+      "light.den_hidden": st("on"),
+      "switch.den_fan_power": st("off", {"friendly_name": "Fan power"}),
+      "light.kitchen": st("on"),
+      "cover.den_blinds": st("open", {"friendly_name": "Den blinds", "device_class": "blind"}),
+      "cover.garage": st("closed", {"friendly_name": "Garage", "device_class": "garage"}),
+      "lock.front_door": st("locked", {"friendly_name": "Front door"}),
+      "climate.den": st("heat", {
+        "friendly_name": "Den thermostat",
+        "current_temperature": 68,
+        "temperature": 70,
+        "hvac_modes": ["off", "heat"]
+      }),
+      "media_player.den_tv": st("playing", {"friendly_name": "Den TV", "media_title": "Nature", "volume_level": 0.3}),
+      "scene.den_movie": st("scening", {"friendly_name": "Movie"}),
+      "person.alex": st("home", {"friendly_name": "Alex"}),
+      "person.sam": st("School", {"friendly_name": "Sam"}),
+    });
+    server.areas = [
+      {"area_id": "den", "name": "Den"},
+      {"area_id": "kitchen", "name": "Kitchen"},
+    ];
+    server.devices = [
+      {"id": "dev_fan", "area_id": "den"},
+    ];
+    server.entityRegistry = [
+      {"ei": "light.den_lamp", "ai": "den"},
+      {"ei": "light.den_hidden", "ai": "den", "hb": true},
+      {"ei": "switch.den_fan_power", "di": "dev_fan"},
+      {"ei": "light.kitchen", "ai": "kitchen"},
+      {"ei": "cover.den_blinds", "ai": "den"},
+      {"ei": "cover.garage"},
+      {"ei": "lock.front_door"},
+      {"ei": "climate.den", "ai": "den"},
+      {"ei": "media_player.den_tv", "ai": "den"},
+      {"ei": "scene.den_movie", "ai": "den"},
+      {"ei": "sensor.den_temp_battery", "ai": "den", "ec": 1},
+      {"ei": "person.alex"},
+      {"ei": "person.sam"},
+    ];
+    home = ShelfHome(
+      connection: () async => connected ? (url: server.url, token: server.token) : null,
+      area: () async => area,
+    );
+  });
+
+  tearDown(() async {
+    home.dispose();
+    await server.close();
+  });
+
+  Future<void> ready() async {
+    home.attach();
+    await until(() => home.status == ShelfHomeStatus.ready && home.entities.isNotEmpty, reason: "ready");
+  }
+
+  List<ShelfTileView> adult() => ShelfHomeTiles.build(l10n, home, kid: false, kidMapped: false, kidAllowed: const {});
+
+  ShelfTileView tile(List<ShelfTileView> tiles, String id) => tiles.firstWhere((t) => t.kind.id == id);
+
+  group("ShelfHome", () {
+    test("the room is the TV's area's entities, not hidden or diagnostic, a device's area counting", () async {
+      await ready();
+      expect(home.areaName, "Den");
+      expect(home.room, {
+        "light.den_lamp",
+        "switch.den_fan_power",
+        "cover.den_blinds",
+        "climate.den",
+        "media_player.den_tv",
+        "scene.den_movie",
+      });
+      expect(home.blinds.map((e) => e.entityId), ["cover.den_blinds"]);
+      // By name: Front door, Garage
+      expect(home.doors.map((e) => e.entityId), ["lock.front_door", "cover.garage"]);
+      expect(home.people.map((e) => e.entityId), ["person.alex", "person.sam"]);
+    });
+
+    test("no area: no room, the house still", () async {
+      area = "";
+      await ready();
+      expect(home.room, isEmpty);
+      expect(home.doors, isNotEmpty);
+    });
+
+    test("an area Home Assistant doesn't have, or registries it won't show: no room", () async {
+      area = "Attic";
+      await ready();
+      expect(home.room, isEmpty);
+      await home.reset();
+      area = "Den";
+      server.devices = null;
+      server.entityRegistry = null;
+      home.attach();
+      await until(() => home.status == ShelfHomeStatus.ready, reason: "ready again");
+      expect(home.room, isEmpty);
+      expect(home.doors, isEmpty);
+    });
+
+    test("no Home Assistant on the TV: not set up, nothing at all", () async {
+      connected = false;
+      home.attach();
+      await until(() => home.status == ShelfHomeStatus.notSetUp);
+      expect(adult(), isEmpty);
+    });
+
+    test("a drop greys everything, and it comes back by itself", () async {
+      await ready();
+      await server.dropAll();
+      await until(() => home.status == ShelfHomeStatus.failed, reason: "failed");
+      expect(adult().every((t) => t.faint && t.value == null), isTrue);
+      await until(() => home.status == ShelfHomeStatus.ready, reason: "back");
+      expect(tile(adult(), "lights").faint, isFalse);
+    });
+
+    test("a new profile clears everything before reading again", () async {
+      await ready();
+      final reset = home.reset();
+      expect(home.room, isEmpty);
+      expect(home.entities, isEmpty);
+      await reset;
+      await until(() => home.entities.isNotEmpty, reason: "read again");
+    });
+  });
+
+  group("the tiles", () {
+    test("an adult's: media, lights, climate, routines, doors and family, with their faces", () async {
+      await ready();
+      final tiles = adult();
+      expect(tiles.map((t) => t.kind.id), ["media", "lights", "climate", "routines", "doors", "family"]);
+      expect(tile(tiles, "media").value, "Nature");
+      expect(tile(tiles, "lights").value, "2 of 3 on");
+      expect(tile(tiles, "lights").label, "lights · den");
+      expect(tile(tiles, "climate").value, "68°");
+      expect(tile(tiles, "doors").value, "all locked");
+      expect(tile(tiles, "family").value, "1 home");
+      expect(tile(tiles, "family").kind, ShelfKind.family);
+    });
+
+    test("who's home is home or away, never a place, and never acted on", () async {
+      await ready();
+      final family = tile(adult(), "family");
+      expect(family.rows.map((r) => r.state), ["Home", "Away"]);
+      expect(family.rows.every((r) => r.actions.isEmpty), isTrue);
+    });
+
+    test("rows offer the actions the whitelist has, with values built from the state", () async {
+      await ready();
+      final climate = tile(adult(), "climate").rows.single;
+      expect(climate.actions.map((a) => a.toString()), [
+        "climate.set_temperature(climate.den, 69)",
+        "climate.set_temperature(climate.den, 71)",
+        "climate.set_hvac_mode(climate.den, off)",
+      ]);
+      final media = tile(adult(), "media").rows.single;
+      expect(media.actions.map((a) => a.service), ["media_play_pause", "media_next_track", "volume_set", "volume_set"]);
+      expect(media.actions[2].value, 0.2);
+      expect(tile(adult(), "doors").rows.firstWhere((r) => r.entity.entityId == "lock.front_door").actions.single.service,
+          "unlock");
+    });
+
+    test("an unavailable entity is read only; all of a tile unavailable greys it with no value", () async {
+      await ready();
+      server.change("climate.den", "unavailable");
+      await until(() => home.entities["climate.den"]?.state == "unavailable");
+      final climate = tile(adult(), "climate");
+      expect(climate.faint, isTrue);
+      expect(climate.value, isNull);
+      expect(climate.rows.single.actions, isEmpty);
+      server.change("climate.den", "heat");
+      await until(() => home.entities["climate.den"]?.state == "heat");
+      expect(tile(adult(), "climate").faint, isFalse);
+    });
+
+    test("what isn't there isn't drawn, and comes back when it is", () async {
+      await ready();
+      server.remove("climate.den");
+      await until(() => home.entities["climate.den"] == null);
+      expect(adult().map((t) => t.kind.id), isNot(contains("climate")));
+      server.change("climate.den", "heat", {"current_temperature": 66});
+      await until(() => home.entities["climate.den"] != null);
+      expect(adult().map((t) => t.kind.id), contains("climate"));
+    });
+
+    test("a kid Hearth hasn't mapped to a person gets no Home Assistant tiles", () async {
+      await ready();
+      expect(ShelfHomeTiles.build(l10n, home, kid: true, kidMapped: false, kidAllowed: {"light.den_lamp"}), isEmpty);
+    });
+
+    test("a kid acts only on what Hearth's rule allowed; the rest is read only", () async {
+      await ready();
+      final tiles = ShelfHomeTiles.build(l10n, home,
+          kid: true, kidMapped: true, kidAllowed: {"light.den_lamp", "lock.front_door"});
+      final lights = tile(tiles, "lights").rows;
+      expect(lights.firstWhere((r) => r.entity.entityId == "light.den_lamp").actions, isNotEmpty);
+      final fan = lights.firstWhere((r) => r.entity.entityId == "switch.den_fan_power");
+      expect(fan.actions, isEmpty);
+      expect(fan.refused, isTrue);
+      expect(tile(tiles, "routines").rows.single.actions, isEmpty);
+      expect(tile(tiles, "doors").rows.firstWhere((r) => r.entity.entityId == "lock.front_door").actions, isNotEmpty);
+      expect(tile(tiles, "family").kind, ShelfKind.familyKid);
+    });
+
+    test("nothing allowed (Hearth not ready or unreachable): a kid's tiles are all read only", () async {
+      await ready();
+      final tiles = ShelfHomeTiles.build(l10n, home, kid: true, kidMapped: true, kidAllowed: const {});
+      expect(tiles, isNotEmpty);
+      expect(tiles.expand((t) => t.rows).every((r) => r.actions.isEmpty), isTrue);
+    });
+  });
+}

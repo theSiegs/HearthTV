@@ -682,6 +682,55 @@ class FLauncherChannel {
 
   /// What the Hearth integration last said about the active profile: a pause, the lock on now, the next bedtime,
   /// the latest request for more time, the groups out of time ([HaLockState]). Nothing from it without Home Assistant.
+  /// The home shelf's one way to act on Home Assistant: Java re-reads the profile's tier, checks the service against
+  /// its domain's whitelist and (for a kid) Hearth's rule, and builds the call itself. "ok", or why not (ShelfGate's
+  /// Refusal: TIER, NOT_ALLOWED, BAD_VALUE, NOT_MAPPED, KID_RULE, NO_ANSWER).
+  Future<String> shelfCall(String? profileKey, String domain, String service, String entityId, {Object? value}) async {
+    try {
+      return await _methodChannel.invokeMethod<String>("shelfCall", {
+            "profileKey": profileKey,
+            "domain": domain,
+            "service": service,
+            "entityId": entityId,
+            "value": value,
+          }) ??
+          "NO_ANSWER";
+    } on PlatformException {
+      return "NO_ANSWER";
+    } on MissingPluginException {
+      return "NO_ANSWER";
+    }
+  }
+
+  /// For a kid's shelf: whether the profile is in Hearth's people map, and which of [entityIds] Hearth's rule lets
+  /// the kid act on now. Fails closed: anything unreadable is not mapped and nothing allowed.
+  Future<({bool mapped, Set<String> allowed})> shelfKidMay(String? profileKey, List<String> entityIds) async {
+    try {
+      final answer = await _methodChannel.invokeMapMethod<String, dynamic>(
+          "shelfKidMay", {"profileKey": profileKey, "entityIds": entityIds});
+      final allowed = answer?["allowed"];
+      return (
+        mapped: answer?["mapped"] == true,
+        allowed: allowed is Map ? {for (final e in allowed.entries) if (e.value == true) e.key as String} : <String>{},
+      );
+    } on PlatformException {
+      return (mapped: false, allowed: <String>{});
+    } on MissingPluginException {
+      return (mapped: false, allowed: <String>{});
+    }
+  }
+
+  /// The Home Assistant area this TV is in, as Home Assistant said; "" for none.
+  Future<String> shelfArea() async {
+    try {
+      return await _methodChannel.invokeMethod<String>("shelfArea") ?? "";
+    } on PlatformException {
+      return "";
+    } on MissingPluginException {
+      return "";
+    }
+  }
+
   Future<HaLockState> getHaLockState() async =>
       HaLockState.fromMap(await _methodChannel.invokeMapMethod<dynamic, dynamic>("getHaLockState"));
 

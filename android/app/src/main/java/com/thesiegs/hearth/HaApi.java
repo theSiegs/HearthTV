@@ -137,6 +137,11 @@ final class HaApi {
 
     /** One call to Home Assistant's REST API, whatever it answers. */
     static Response exchange(Context context, String method, String path, byte[] body) {
+        return exchange(context, method, path, body, 10000);
+    }
+
+    /** One call, as [exchange], that gives up after [timeoutMs] to connect and as long again to read. */
+    static Response exchange(Context context, String method, String path, byte[] body, int timeoutMs) {
         String base = HaConfig.baseUrl(context);
         String token = HaConfig.token(context);
         if (base == null || token == null) return new Response(0, null);
@@ -148,8 +153,8 @@ final class HaApi {
                 return new Response(0, null);
             }
             connection = (HttpURLConnection) url.openConnection();
-            connection.setConnectTimeout(5000);
-            connection.setReadTimeout(10000);
+            connection.setConnectTimeout(Math.min(5000, timeoutMs));
+            connection.setReadTimeout(timeoutMs);
             connection.setRequestMethod(method);
             connection.setRequestProperty("Authorization", "Bearer " + token);
             if (body != null) {

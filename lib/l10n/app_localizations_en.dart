@@ -531,6 +531,126 @@ class AppLocalizationsEn extends AppLocalizations {
   String get continueWatching => 'Continue Watching';
 
   @override
+  String get shelfMedia => 'media';
+
+  @override
+  String get shelfLights => 'lights';
+
+  @override
+  String get shelfClimate => 'climate';
+
+  @override
+  String get shelfRoutines => 'routines';
+
+  @override
+  String get shelfDoors => 'doors';
+
+  @override
+  String get shelfFamily => 'family';
+
+  @override
+  String get shelfNothingPlaying => 'nothing playing';
+
+  @override
+  String get shelfAllOff => 'all off';
+
+  @override
+  String get shelfAllShut => 'all locked';
+
+  @override
+  String get shelfUnavailable => 'Not available';
+
+  @override
+  String get shelfHome => 'Home';
+
+  @override
+  String get shelfAway => 'Away';
+
+  @override
+  String get shelfTurnOn => 'Turn on';
+
+  @override
+  String get shelfTurnOff => 'Turn off';
+
+  @override
+  String get shelfOpen => 'Open';
+
+  @override
+  String get shelfClose => 'Close';
+
+  @override
+  String get shelfStop => 'Stop';
+
+  @override
+  String get shelfLock => 'Lock';
+
+  @override
+  String get shelfUnlock => 'Unlock';
+
+  @override
+  String get shelfCooler => 'Cooler';
+
+  @override
+  String get shelfWarmer => 'Warmer';
+
+  @override
+  String get shelfPlay => 'Play';
+
+  @override
+  String get shelfPause => 'Pause';
+
+  @override
+  String get shelfNext => 'Next';
+
+  @override
+  String get shelfQuieter => 'Quieter';
+
+  @override
+  String get shelfLouder => 'Louder';
+
+  @override
+  String get shelfRun => 'Run';
+
+  @override
+  String get shelfDidntGoThrough => 'That didn\'t go through.';
+
+  @override
+  String get shelfNotAllowed => 'That isn\'t allowed.';
+
+  @override
+  String get shelfReadOnly => 'Look only';
+
+  @override
+  String shelfOnOf(int on, int total) {
+    return '$on of $total on';
+  }
+
+  @override
+  String shelfOpenCount(int count) {
+    return '$count open';
+  }
+
+  @override
+  String shelfOneOpen(String name) {
+    return '$name open';
+  }
+
+  @override
+  String shelfHomeCount(int count) {
+    return '$count home';
+  }
+
+  @override
+  String shelfClimateTo(String mode, String temp) {
+    return '$mode · to $temp';
+  }
+
+  @override
+  String shelfNotAvailableNow(String what) {
+    return '$what isn\'t available right now.';
+  }
+
+  @override
   String get shelfAllApps => 'All apps';
 
   @override

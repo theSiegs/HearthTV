@@ -51,6 +51,12 @@ class HaFakeServer {
   /// Service calls answer with an error while this is set.
   bool failServices = false;
 
+  /// The area registry ({area_id, name}), the device registry ({id, area_id}) and list_for_display's entities
+  /// ({ei, di?, ai?, hb?, ec?}). Null: the command fails, as for a user who may not read it.
+  List<Map<String, Object?>>? areas = const [];
+  List<Map<String, Object?>>? devices = const [];
+  List<Map<String, Object?>>? entityRegistry = const [];
+
   HaFakeServer._(this._server, this.token, this.dashboards, this.states) {
     _server.listen((request) async {
       if (WebSocketTransformer.isUpgradeRequest(request)) {
@@ -155,6 +161,14 @@ class HaFakeServer {
           for (final path in dashboards.keys)
             if (path != null) {"url_path": path, "title": path, "mode": "storage"}
         ]);
+      case "config/area_registry/list":
+        areas == null ? _error(socket, id, "unauthorized") : _result(socket, id, areas);
+      case "config/device_registry/list":
+        devices == null ? _error(socket, id, "unauthorized") : _result(socket, id, devices);
+      case "config/entity_registry/list_for_display":
+        entityRegistry == null
+            ? _error(socket, id, "unauthorized")
+            : _result(socket, id, {"entity_categories": {"0": "config", "1": "diagnostic"}, "entities": entityRegistry});
       case "subscribe_events":
       case "unsubscribe_events":
         _result(socket, id, null);
@@ -214,6 +228,17 @@ class HaFakeServer {
                     }
                   }
                 });
+    }
+  }
+
+  /// [entityId] goes away, as a subscribe_entities removal.
+  void remove(String entityId) {
+    states.remove(entityId);
+    for (final (socket, id, ids) in _entitySubs) {
+      if (ids != null && !ids.contains(entityId)) continue;
+      _event(socket, id, {
+        "r": [entityId]
+      });
     }
   }
 

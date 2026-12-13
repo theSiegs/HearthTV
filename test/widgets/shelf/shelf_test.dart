@@ -13,7 +13,9 @@ import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../ha_fake_server.dart';
 import '../../helpers.dart';
+import 'dart:io';
 import '../../mocks.mocks.dart';
 
 const _kid = HaLockState(paired: true, kids: true, time: HaTimeView(text: "1 h 10 min left today", todayLeft: 70));
@@ -170,6 +172,147 @@ void main() {
     profiles.switchTo("user:10", "Sam");
     await tester.pumpAndSettle();
     expect(find.byType(AllAppsPage), findsNothing);
+  });
+
+  group("Home Assistant tiles", () {
+    late HaFakeServer server;
+
+    setUp(() async {
+      server = await HaFakeServer.start(states: {
+        "light.den_lamp": {"s": "off", "a": {"friendly_name": "Den lamp"}},
+        "switch.fireplace": {"s": "off", "a": {"friendly_name": "Fireplace"}},
+        "lock.front_door": {"s": "locked", "a": {"friendly_name": "Front door"}},
+      });
+      server.areas = [
+        {"area_id": "den", "name": "Den"}
+      ];
+      server.entityRegistry = [
+        {"ei": "light.den_lamp", "ai": "den"},
+        {"ei": "switch.fireplace", "ai": "den"},
+        {"ei": "lock.front_door"},
+      ];
+      when(channel.getHaConnection()).thenAnswer((_) async => (url: server.url, token: server.token));
+      when(channel.shelfArea()).thenAnswer((_) async => "Den");
+      when(channel.shelfCall(any, any, any, any, value: anyNamed("value"))).thenAnswer((_) async => "ok");
+    });
+
+    tearDown(() => server.close());
+
+    /// Unmounts the shelf and lets the socket's close time-out pass (it runs on the test's fake clock).
+    Future<void> finish(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 6));
+    }
+
+    Future<void> waitFor(WidgetTester tester, Finder finder) async {
+      for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      expect(finder, findsWidgets);
+    }
+
+    testWidgets("an adult's room and house tiles come from Home Assistant, after all apps", (tester) async {
+      await pumpShelf(tester);
+      await waitFor(tester, tile("lights"));
+      expect(tile("doors"), findsOneWidget);
+      expect(find.text("all off"), findsOneWidget);
+      expect(tester.getTopLeft(tile("lights")).dx, greaterThan(tester.getTopLeft(tile("all_apps")).dx));
+      await finish(tester);
+    });
+
+    testWidgets("arrows move between tiles; OK opens the stack; an action goes to Java's shelfCall", (tester) async {
+      await pumpShelf(tester);
+      await waitFor(tester, tile("doors"));
+      node(tester, "all_apps").requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(node(tester, "lights").hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(node(tester, "all_apps").hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("shelf_stack_page")), findsOneWidget);
+      await tester.tap(find.byKey(const Key("shelf_action_light.den_lamp_turn_on_")));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pumpAndSettle();
+      verify(channel.shelfCall("user:0", "light", "turn_on", "light.den_lamp", value: null)).called(1);
+      await finish(tester);
+    });
+
+    testWidgets("a refusal from Java says so once", (tester) async {
+      when(channel.shelfCall(any, any, any, any, value: anyNamed("value"))).thenAnswer((_) async => "KID_RULE");
+      await pumpShelf(tester);
+      await waitFor(tester, tile("lights"));
+      await tester.tap(tile("lights"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key("shelf_action_light.den_lamp_turn_on_")));
+      await tester.pumpAndSettle();
+      expect(find.text("That isn't allowed."), findsWidgets);
+      await finish(tester);
+    });
+
+    testWidgets("a kid sees what Hearth refused read only, with no actions to press", (tester) async {
+      when(channel.getHaLockState()).thenAnswer((_) async => _kid);
+      when(channel.shelfKidMay(any, any))
+          .thenAnswer((_) async => (mapped: true, allowed: {"light.den_lamp", "lock.front_door"}));
+      profiles.setKids(true);
+      await pumpShelf(tester);
+      await waitFor(tester, tile("lights"));
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      await tester.tap(tile("lights"));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("shelf_action_light.den_lamp_turn_on_")), findsOneWidget);
+      expect(find.byKey(const Key("shelf_action_switch.fireplace_turn_on_")), findsNothing);
+      expect(find.textContaining("Look only"), findsOneWidget);
+      await finish(tester);
+    });
+
+    testWidgets("a kid Hearth hasn't mapped gets no Home Assistant tiles", (tester) async {
+      when(channel.getHaLockState()).thenAnswer((_) async => _kid);
+      when(channel.shelfKidMay(any, any)).thenAnswer((_) async => (mapped: false, allowed: <String>{}));
+      profiles.setKids(true);
+      await pumpShelf(tester);
+      for (var i = 0; i < 30; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      expect(tile("lights"), findsNothing);
+      expect(tile("my_time"), findsOneWidget);
+      await finish(tester);
+    });
+
+    testWidgets("another profile closes an open stack", (tester) async {
+      await pumpShelf(tester);
+      await waitFor(tester, tile("lights"));
+      await tester.tap(tile("lights"));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("shelf_stack_page")), findsOneWidget);
+      profiles.switchTo("user:10", "Sam");
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("shelf_stack_page")), findsNothing);
+      await finish(tester);
+    });
+  });
+
+  test("the shelf never acts on Home Assistant from Dart: only through Java's shelfCall", () {
+    for (final file in Directory("lib/widgets/shelf").listSync().whereType<File>()) {
+      final source = file.readAsStringSync();
+      for (final forbidden in ["HaPanelService", ".callService(", ".perform(", "call_service"]) {
+        expect(source.contains(forbidden), isFalse, reason: "${file.path} has $forbidden");
+      }
+    }
+    final home = File("lib/providers/shelf_home.dart").readAsStringSync();
+    expect(home.contains("callService"), isFalse);
+    expect(home.contains("call_service"), isFalse);
   });
 
   group("moving a tile", () {

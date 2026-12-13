@@ -2,6 +2,7 @@ import 'package:flauncher/widgets/shelf/shelf_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  navTests();
   const allApps = ShelfKind.allApps;
   const myTime = ShelfKind.myTime;
   const wide = ShelfKind("wide", 2, 1);
@@ -72,6 +73,79 @@ void main() {
 
     test("nothing to place: no rows", () {
       expect(ShelfPacker.rows(ShelfPacker.pack(const [])), 0);
+    });
+  });
+}
+
+void navTests() {
+  const wide = ShelfKind("wide", 2, 1);
+  const big = ShelfKind("big", 2, 2);
+  const small = ShelfKind("small", 1, 1);
+
+  ShelfPlace at(List<ShelfPlace> places, int column, int row) =>
+      places.firstWhere((p) => p.column == column && p.row == row);
+
+  /// Moves from [from] by each step, carrying the cursor as the home does.
+  ShelfPlace walk(List<ShelfPlace> places, ShelfPlace from, List<ShelfStep> steps) {
+    var here = from;
+    var row = from.row, column = from.column;
+    for (final step in steps) {
+      final next = ShelfNav.move(places, here, step, row, column);
+      if (next == null) continue;
+      here = next.to;
+      row = next.row;
+      column = next.column;
+    }
+    return here;
+  }
+
+  group("ShelfNav", () {
+    // [w0 0-1][ big 2-3 ][w 4-5][w 6-7]   row 0
+    // [w0 0-1][ big     ][s4][s5]         row 1
+    final places = ShelfPacker.pack([wide, big, wide, wide, wide, small, small]);
+
+    test("every tile is reachable from the first", () {
+      final reached = <ShelfPlace>{places.first};
+      var frontier = [places.first];
+      while (frontier.isNotEmpty) {
+        final next = <ShelfPlace>[];
+        for (final p in frontier) {
+          for (final step in ShelfStep.values) {
+            final to = ShelfNav.move(places, p, step, p.row, p.column)?.to;
+            if (to != null && reached.add(to)) next.add(to);
+          }
+        }
+        frontier = next;
+      }
+      expect(reached.length, places.length);
+    });
+
+    test("Right then Left, and Down then Up, come back on mixed sizes", () {
+      for (final p in places) {
+        for (final (a, b) in [(ShelfStep.right, ShelfStep.left), (ShelfStep.down, ShelfStep.up)]) {
+          final there = ShelfNav.move(places, p, a, p.row, p.column);
+          if (there == null) continue;
+          final back = ShelfNav.move(places, there.to, b, there.row, there.column);
+          expect(back?.to, p, reason: "$p $a then $b");
+        }
+      }
+    });
+
+    test("across a 2×2 the cursor keeps its row", () {
+      // From the second row's left tile, Right crosses the 2×2 and lands on the second row's small tile
+      expect(walk(places, at(places, 0, 1), [ShelfStep.right, ShelfStep.right]), at(places, 4, 1));
+      expect(walk(places, at(places, 0, 0), [ShelfStep.right, ShelfStep.right]), at(places, 4, 0));
+    });
+
+    test("Up from the top row and the far edges go nowhere", () {
+      expect(ShelfNav.move(places, at(places, 4, 0), ShelfStep.up, 0, 4), isNull);
+      expect(ShelfNav.move(places, at(places, 0, 0), ShelfStep.left, 0, 0), isNull);
+      expect(ShelfNav.move(places, at(places, 6, 0), ShelfStep.right, 0, 6), isNull);
+    });
+
+    test("Down from a wide tile goes to the tile under its cursor column", () {
+      final down = ShelfNav.move(places, at(places, 4, 0), ShelfStep.down, 0, 5);
+      expect(down?.to, at(places, 5, 1));
     });
   });
 }

@@ -657,6 +657,32 @@ public class MainActivity extends FlutterActivity {
                 ParentPresence.confirmed(SystemClock.elapsedRealtime());
                 result.success(null);
             }
+            case "shelfCall" -> {
+                // The home shelf's only way to act on Home Assistant: ShelfGate decides and builds the call
+                String profileKey = call.argument("profileKey");
+                String domain = call.argument("domain");
+                String service = call.argument("service");
+                String entityId = call.argument("entityId");
+                Object value = call.argument("value");
+                answerFrom(HaApi.EXECUTOR, result, () -> {
+                    ShelfGate.Refusal refusal = domain == null || service == null ? ShelfGate.Refusal.NOT_ALLOWED
+                            : ShelfGate.call(this, profileKey, domain, service, entityId, value);
+                    return refusal == null ? "ok" : refusal.name();
+                });
+            }
+            case "shelfKidMay" -> {
+                // Which of a kid shelf's entities Hearth's rule lets the kid act on now: the rest draw read-only
+                String profileKey = call.argument("profileKey");
+                List<String> ids = call.argument("entityIds");
+                answerFrom(HaApi.EXECUTOR, result, () -> {
+                    Map<String, Object> answer = new HashMap<>();
+                    answer.put("mapped", ShelfGate.mapped(this, profileKey));
+                    answer.put("allowed", new HashMap<>(ShelfGate.kidMay(this, profileKey,
+                            ids == null ? new ArrayList<>() : ids)));
+                    return answer;
+                });
+            }
+            case "shelfArea" -> result.success(BtProxy.area(this));
             case "getHaConnection" -> {
                 // For Settings' dashboard picker, which asks Home Assistant for its dashboards with the panel's token
                 if (!HaConfig.isConfigured(this)) {

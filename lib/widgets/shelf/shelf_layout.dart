@@ -31,10 +31,39 @@ class ShelfKind {
   /// A kid's time today, as the top bar's pill says it.
   static const myTime = ShelfKind("my_time", 2, 2);
 
-  /// Every kind, in the default order (later stages add theirs here).
-  static const all = [allApps, myTime];
+  /// The room's players (a stack): play/pause, next, volume.
+  static const media = ShelfKind("media", 2, 2);
+
+  /// The room's lights, switches, fans and blinds (a stack).
+  static const lights = ShelfKind("lights", 2, 1);
+
+  /// The room's thermostat.
+  static const climate = ShelfKind("climate", 2, 1);
+
+  /// The room's scenes and scripts (a stack).
+  static const routines = ShelfKind("routines", 2, 1);
+
+  /// The house's locks and garage, door and gate covers.
+  static const doors = ShelfKind("doors", 2, 1);
+
+  /// Who's home: 2×2 for an adult, 2×1 for a kid ([familyKid]).
+  static const family = ShelfKind("family", 2, 2);
+  static const familyKid = ShelfKind("family", 2, 1);
+
+  /// Every kind, in the default order.
+  static const all = [allApps, myTime, media, lights, climate, routines, doors, family];
 
   static ShelfKind? byId(String id) => all.where((k) => k.id == id).firstOrNull;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShelfKind && other.id == id && other.width == width && other.height == height;
+
+  @override
+  int get hashCode => Object.hash(id, width, height);
+
+  @override
+  String toString() => "$id $width×$height";
 }
 
 /// The order tiles go on the shelf: the profile's `shelf_order` as far as it goes (ids it doesn't know are skipped:
@@ -42,14 +71,12 @@ class ShelfKind {
 /// [shown] kinds come out; a kind not shown now keeps its place in the saved order for when it's back.
 abstract final class ShelfOrder {
   static List<ShelfKind> resolve(List<String> saved, Iterable<ShelfKind> shown) {
-    final showing = shown.toSet();
+    // By id: the shown kind's own size wins (a kid's family tile is smaller)
+    final showing = {for (final kind in shown) kind.id: kind};
     final result = <ShelfKind>[];
-    for (final id in saved) {
-      final kind = ShelfKind.byId(id);
-      if (kind != null && showing.contains(kind) && !result.contains(kind)) result.add(kind);
-    }
-    for (final kind in ShelfKind.all) {
-      if (showing.contains(kind) && !result.contains(kind)) result.add(kind);
+    for (final id in [...saved, ...ShelfKind.all.map((k) => k.id)]) {
+      final kind = showing.remove(id);
+      if (kind != null) result.add(kind);
     }
     return result;
   }
@@ -58,7 +85,7 @@ abstract final class ShelfOrder {
   /// shown now keep their saved places relative to the rest.
   static List<String> move(List<String> saved, List<ShelfKind> shown, ShelfKind kind, int step) {
     final order = resolve(saved, shown).map((k) => k.id).toList();
-    final from = order.indexOf(kind.id);
+    final int from = order.indexOf(kind.id);
     final to = from + step;
     if (from < 0 || to < 0 || to >= order.length) return saved;
     order
@@ -133,4 +160,53 @@ abstract final class ShelfPacker {
 
   /// How many rows [places] take.
   static int rows(List<ShelfPlace> places) => places.fold(0, (rows, p) => p.bottom > rows ? p.bottom : rows);
+}
+
+/// A direction on the remote.
+enum ShelfStep { left, right, up, down }
+
+/// Where the selection goes inside the shelf (design §5): over the packing grid's cells, with a cursor (row, column)
+/// so a move across a 2×2 and back returns where it started. Right goes to the nearest column past this tile's right
+/// edge; among those, the tile covering the cursor's row, else the nearest row. The other keys alike. Horizontal moves
+/// keep the cursor's row, vertical ones its column.
+abstract final class ShelfNav {
+  /// The tile to go to from [from] for [step], and the cursor after; null at an edge (Up from the top row: the dock).
+  static ({ShelfPlace to, int row, int column})? move(
+      List<ShelfPlace> places, ShelfPlace from, ShelfStep step, int cursorRow, int cursorColumn) {
+    int rowDistance(ShelfPlace p) =>
+        cursorRow < p.row ? p.row - cursorRow : (cursorRow >= p.bottom ? cursorRow - p.bottom + 1 : 0);
+    int columnDistance(ShelfPlace p) => cursorColumn < p.column
+        ? p.column - cursorColumn
+        : (cursorColumn >= p.right ? cursorColumn - p.right + 1 : 0);
+    final horizontal = step == ShelfStep.left || step == ShelfStep.right;
+    final candidates = places.where((p) {
+      if (identical(p, from) || p == from) return false;
+      return switch (step) {
+        ShelfStep.right => p.column >= from.right,
+        ShelfStep.left => p.right <= from.column,
+        ShelfStep.down => p.row >= from.bottom,
+        ShelfStep.up => p.bottom <= from.row,
+      };
+    }).toList();
+    if (candidates.isEmpty) return null;
+    int gap(ShelfPlace p) => switch (step) {
+          ShelfStep.right => p.column - from.right,
+          ShelfStep.left => from.column - p.right,
+          ShelfStep.down => p.row - from.bottom,
+          ShelfStep.up => from.row - p.bottom,
+        };
+    candidates.sort((a, b) {
+      final byGap = gap(a).compareTo(gap(b));
+      if (byGap != 0) return byGap;
+      final byCursor = horizontal
+          ? rowDistance(a).compareTo(rowDistance(b))
+          : columnDistance(a).compareTo(columnDistance(b));
+      if (byCursor != 0) return byCursor;
+      return horizontal ? a.row.compareTo(b.row) : a.column.compareTo(b.column);
+    });
+    final to = candidates.first;
+    // The cursor's other coordinate stays as it was, even off the new tile: back the other way finds the old one
+    if (horizontal) return (to: to, row: cursorRow, column: step == ShelfStep.right ? to.column : to.right - 1);
+    return (to: to, row: step == ShelfStep.down ? to.row : to.bottom - 1, column: cursorColumn);
+  }
 }

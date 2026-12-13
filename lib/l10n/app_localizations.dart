@@ -934,6 +934,222 @@ abstract class AppLocalizations {
   /// **'Continue Watching'**
   String get continueWatching;
 
+  /// The shelf's tile for the room's players (lowercase)
+  ///
+  /// In en, this message translates to:
+  /// **'media'**
+  String get shelfMedia;
+
+  /// The shelf's tile for the room's lights, switches, fans and blinds (lowercase)
+  ///
+  /// In en, this message translates to:
+  /// **'lights'**
+  String get shelfLights;
+
+  /// The shelf's thermostat tile (lowercase)
+  ///
+  /// In en, this message translates to:
+  /// **'climate'**
+  String get shelfClimate;
+
+  /// The shelf's tile for the room's scenes and scripts (lowercase)
+  ///
+  /// In en, this message translates to:
+  /// **'routines'**
+  String get shelfRoutines;
+
+  /// The shelf's tile for the house's locks and garage doors (lowercase)
+  ///
+  /// In en, this message translates to:
+  /// **'doors'**
+  String get shelfDoors;
+
+  /// The shelf's who's-home tile (lowercase)
+  ///
+  /// In en, this message translates to:
+  /// **'family'**
+  String get shelfFamily;
+
+  /// The media tile when no player in the room plays or is paused
+  ///
+  /// In en, this message translates to:
+  /// **'nothing playing'**
+  String get shelfNothingPlaying;
+
+  /// The lights tile when none is on
+  ///
+  /// In en, this message translates to:
+  /// **'all off'**
+  String get shelfAllOff;
+
+  /// The doors tile when every lock is locked and every garage door shut
+  ///
+  /// In en, this message translates to:
+  /// **'all locked'**
+  String get shelfAllShut;
+
+  /// A row in a shelf tile's view whose entity Home Assistant can't read now
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get shelfUnavailable;
+
+  /// A person at home, on the family tile
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get shelfHome;
+
+  /// A person not at home, on the family tile (never a place)
+  ///
+  /// In en, this message translates to:
+  /// **'Away'**
+  String get shelfAway;
+
+  /// No description provided for @shelfTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get shelfTurnOn;
+
+  /// No description provided for @shelfTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get shelfTurnOff;
+
+  /// No description provided for @shelfOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get shelfOpen;
+
+  /// No description provided for @shelfClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get shelfClose;
+
+  /// No description provided for @shelfStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get shelfStop;
+
+  /// No description provided for @shelfLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get shelfLock;
+
+  /// No description provided for @shelfUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get shelfUnlock;
+
+  /// No description provided for @shelfCooler.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooler'**
+  String get shelfCooler;
+
+  /// No description provided for @shelfWarmer.
+  ///
+  /// In en, this message translates to:
+  /// **'Warmer'**
+  String get shelfWarmer;
+
+  /// No description provided for @shelfPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get shelfPlay;
+
+  /// No description provided for @shelfPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get shelfPause;
+
+  /// No description provided for @shelfNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get shelfNext;
+
+  /// No description provided for @shelfQuieter.
+  ///
+  /// In en, this message translates to:
+  /// **'Quieter'**
+  String get shelfQuieter;
+
+  /// No description provided for @shelfLouder.
+  ///
+  /// In en, this message translates to:
+  /// **'Louder'**
+  String get shelfLouder;
+
+  /// No description provided for @shelfRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get shelfRun;
+
+  /// Said once when a shelf action didn't reach Home Assistant
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t go through.'**
+  String get shelfDidntGoThrough;
+
+  /// Said when Hearth's rule or the TV refused a shelf action
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t allowed.'**
+  String get shelfNotAllowed;
+
+  /// Under a row a kid may see but not act on
+  ///
+  /// In en, this message translates to:
+  /// **'Look only'**
+  String get shelfReadOnly;
+
+  /// The lights tile: how many are on
+  ///
+  /// In en, this message translates to:
+  /// **'{on} of {total} on'**
+  String shelfOnOf(int on, int total);
+
+  /// The doors tile: how many are unlocked or open
+  ///
+  /// In en, this message translates to:
+  /// **'{count} open'**
+  String shelfOpenCount(int count);
+
+  /// The doors tile: the one door unlocked or open
+  ///
+  /// In en, this message translates to:
+  /// **'{name} open'**
+  String shelfOneOpen(String name);
+
+  /// The family tile: how many are home
+  ///
+  /// In en, this message translates to:
+  /// **'{count} home'**
+  String shelfHomeCount(int count);
+
+  /// A thermostat's row: its mode and target
+  ///
+  /// In en, this message translates to:
+  /// **'{mode} · to {temp}'**
+  String shelfClimateTo(String mode, String temp);
+
+  /// OK on a greyed shelf tile
+  ///
+  /// In en, this message translates to:
+  /// **'{what} isn\'t available right now.'**
+  String shelfNotAvailableNow(String what);
+
   /// The shelf's tile below the dock that opens every app, and that page's heading (shown lowercase on the tile)
   ///
   /// In en, this message translates to:

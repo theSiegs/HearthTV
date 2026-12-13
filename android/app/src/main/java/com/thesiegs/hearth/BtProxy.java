@@ -123,6 +123,11 @@ final class BtProxy {
     }
 
     /** The encryption key, made the first time it's needed. */
+    /** The Home Assistant area this TV is in, as Home Assistant last said ({@code bluetooth_proxy.area}); "" for none. */
+    static String area(Context context) {
+        return prefs(context).getString(K_AREA, "");
+    }
+
     static synchronized String key(Context context) {
         SharedPreferences p = prefs(context);
         String key = p.getString(K_KEY, null);

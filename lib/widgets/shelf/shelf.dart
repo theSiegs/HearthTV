@@ -29,7 +29,10 @@ import 'package:flauncher/widgets/app_card_keys.dart';
 import 'package:flauncher/widgets/focus_keyboard_listener.dart';
 import 'package:flauncher/widgets/home_dock.dart' show GlintGlass;
 import 'package:flauncher/widgets/parent_pin_dialog.dart';
+import 'package:flauncher/providers/shelf_home.dart';
 import 'package:flauncher/widgets/shelf/all_apps_page.dart';
+import 'package:flauncher/widgets/shelf/home_tiles.dart';
+import 'package:flauncher/widgets/shelf/shelf_stack_page.dart';
 import 'package:flauncher/widgets/shelf/shelf_layout.dart';
 import 'package:flauncher/widgets/time_left.dart';
 import 'package:flauncher/widgets/time_up_card.dart';
@@ -73,14 +76,36 @@ class HomeShelfState extends State<HomeShelf> {
   /// The tile being moved (hold OK), or null.
   ShelfKind? _moving;
 
+  /// Home Assistant's room and house, for the shelf's tiles (null without the channel: Hearth isn't there).
+  ShelfHome? _home;
+
+  /// For a kid: whether Hearth maps the profile to a person, and which entities its rule lets the kid act on.
+  bool _kidMapped = false;
+  Set<String> _kidAllowed = const {};
+  String _kidAskedFor = "";
+  String? _profileKey;
+
+  /// The cursor (row, column) the arrows keep inside the shelf (design §5).
+  int _cursorRow = 0;
+  int _cursorColumn = 0;
+
   @override
   void initState() {
     super.initState();
     FLauncherChannel.haStateVersion.addListener(_load);
     _profiles = context.read<ProfileService?>();
+    _profileKey = _profiles?.activeProfileKey;
     _profiles?.addListener(_onProfile);
     _timer = Timer.periodic(widget.refreshEvery, (_) => _load());
     _load();
+    final channel = widget.channel;
+    if (channel != null) {
+      _home = ShelfHome(connection: channel.getHaConnection, area: channel.shelfArea)..addListener(_onHome);
+      // Read once to know which tiles there are; the connection stays only while the shelf is in use
+      _home!
+        ..attach()
+        ..detach();
+    }
   }
 
   @override
@@ -88,6 +113,8 @@ class HomeShelfState extends State<HomeShelf> {
     FLauncherChannel.haStateVersion.removeListener(_load);
     _profiles?.removeListener(_onProfile);
     _timer?.cancel();
+    _home?.removeListener(_onHome);
+    _home?.dispose();
     for (final node in _nodes.values) {
       node.dispose();
     }
@@ -98,6 +125,49 @@ class HomeShelfState extends State<HomeShelf> {
     // Another person: no tile stays in the middle of a move, and their own word is read
     if (_moving != null) setState(() => _moving = null);
     _load();
+    final key = _profiles?.activeProfileKey;
+    if (key != _profileKey) {
+      // Nothing of the last person's stays: their tiles, their kid answer
+      _profileKey = key;
+      _kidMapped = false;
+      _kidAllowed = const {};
+      _kidAskedFor = "";
+      unawaited(_home?.reset());
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _onHome() {
+    if (!mounted) return;
+    setState(() {});
+    _askKid();
+  }
+
+  /// A kid's shelf asks Hearth's rule about its entities whenever the set changes (and on every new connection).
+  Future<void> _askKid() async {
+    final home = _home;
+    final channel = widget.channel;
+    if (home == null || channel == null || !(_profiles?.isKidsProfile ?? false)) return;
+    if (home.status != ShelfHomeStatus.ready) return;
+    final ids = {...home.room, ...home.doors.map((e) => e.entityId)}.toList()..sort();
+    final key = _profileKey;
+    final asked = "$key|${ids.join(",")}";
+    if (asked == _kidAskedFor) return;
+    _kidAskedFor = asked;
+    final answer = await channel.shelfKidMay(key, ids);
+    if (!mounted || _kidAskedFor != asked) return;
+    setState(() {
+      _kidMapped = answer.mapped;
+      _kidAllowed = answer.allowed;
+    });
+  }
+
+  /// The Home Assistant tiles now, for this profile.
+  List<ShelfTileView> _homeTiles(BuildContext context) {
+    final home = _home;
+    if (home == null) return const [];
+    return ShelfHomeTiles.build(AppLocalizations.of(context)!, home,
+        kid: _profiles?.isKidsProfile ?? false, kidMapped: _kidMapped, kidAllowed: _kidAllowed);
   }
 
   Future<void> _load() async {
@@ -114,9 +184,10 @@ class HomeShelfState extends State<HomeShelf> {
 
   /// The kinds on the shelf now. Until a switch's layout is in, only all apps (nothing of the last person's shows).
   /// My time only for a kid on a TV paired with Home Assistant: the pill's rule.
-  List<ShelfKind> _shown({required bool switching}) => [
+  List<ShelfKind> _shown({required bool switching, required List<ShelfTileView> homeTiles}) => [
         ShelfKind.allApps,
         if (!switching && _state.paired && _state.kids) ShelfKind.myTime,
+        if (!switching) ...homeTiles.map((t) => t.kind),
       ];
 
   FocusNode _nodeFor(ShelfKind kind) => _nodes[kind.id] ??= FocusNode(debugLabel: "shelf_${kind.id}");
@@ -133,7 +204,9 @@ class HomeShelfState extends State<HomeShelf> {
   Widget build(BuildContext context) {
     final saved = context.select<SettingsService, List<String>>((s) => s.shelfOrder);
     final bool switching = context.select<ProfileService?, bool>((p) => p != null && p.transition != null);
-    final order = ShelfOrder.resolve(saved, _shown(switching: switching));
+    context.select<ProfileService?, bool>((p) => p?.isKidsProfile ?? false);
+    final homeTiles = switching ? const <ShelfTileView>[] : _homeTiles(context);
+    final order = ShelfOrder.resolve(saved, _shown(switching: switching, homeTiles: homeTiles));
     final places = ShelfPacker.pack(order);
     _lastPlaces = places;
     final rows = ShelfPacker.rows(places);
@@ -143,7 +216,12 @@ class HomeShelfState extends State<HomeShelf> {
       const double gap = GlintLook.tileGap;
       final double width = constraints.maxWidth - 2 * margin;
       final double cell = ((width - (ShelfPacker.columns - 1) * gap) / ShelfPacker.columns).floorToDouble();
-      return Padding(
+      return Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        // In use: connected; out of use, the connection goes after a while
+        onFocusChange: (focused) => focused ? _home?.attach() : _home?.detach(),
+        child: Padding(
         key: const Key("home_shelf"),
         padding: const EdgeInsets.fromLTRB(margin, 8, margin, 32),
         child: SizedBox(
@@ -159,27 +237,48 @@ class HomeShelfState extends State<HomeShelf> {
                   top: place.row * (cell + gap),
                   width: place.kind.width * cell + (place.kind.width - 1) * gap,
                   height: place.kind.height * cell + (place.kind.height - 1) * gap,
-                  child: _tile(context, place, order),
+                  child: _tile(context, place, order, places,
+                      homeTiles.where((t) => t.kind.id == place.kind.id).firstOrNull),
                 ),
             ],
           ),
         ),
+      ),
       );
     });
   }
 
-  Widget _tile(BuildContext context, ShelfPlace place, List<ShelfKind> order) {
+  Widget _tile(BuildContext context, ShelfPlace place, List<ShelfKind> order, List<ShelfPlace> places,
+      ShelfTileView? view) {
     final l10n = AppLocalizations.of(context)!;
     final kind = place.kind;
-    final bool moving = _moving == kind;
+    final bool moving = _moving?.id == kind.id;
     KeyEventResult onKey(LogicalKeyboardKey key) {
       if (_moving != null) return _moveKey(key, order);
-      if (key == LogicalKeyboardKey.arrowUp && place.row == 0) {
-        widget.onUpFromTop();
+      final step = switch (key) {
+        LogicalKeyboardKey.arrowLeft => ShelfStep.left,
+        LogicalKeyboardKey.arrowRight => ShelfStep.right,
+        LogicalKeyboardKey.arrowUp => ShelfStep.up,
+        LogicalKeyboardKey.arrowDown => ShelfStep.down,
+        _ => null,
+      };
+      if (step != null) {
+        // The cursor belongs to this tile unless it's inside it already (a move across a 2×2 keeps its row)
+        if (_cursorRow < place.row || _cursorRow >= place.bottom) _cursorRow = place.row;
+        if (_cursorColumn < place.column || _cursorColumn >= place.right) _cursorColumn = place.column;
+        final next = ShelfNav.move(places, place, step, _cursorRow, _cursorColumn);
+        if (next == null) {
+          // Up from the top row: the dock. The other edges: stay
+          if (step == ShelfStep.up) widget.onUpFromTop();
+          return KeyEventResult.handled;
+        }
+        _cursorRow = next.row;
+        _cursorColumn = next.column;
+        _nodes[next.to.kind.id]?.requestFocus();
         return KeyEventResult.handled;
       }
       if (AppCardKeys.validationKeys.contains(key)) {
-        _open(context, kind);
+        _open(context, kind, view);
         return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
@@ -195,13 +294,16 @@ class HomeShelfState extends State<HomeShelf> {
         key: Key("shelf_tile_${kind.id}"),
         focusNode: _nodeFor(kind),
         moving: moving,
-        onTap: () => _open(context, kind),
+        onTap: () => _open(context, kind, view),
         // Each face reads its providers from its own context, while it builds
         builder: (focused) => Builder(
-          builder: (context) => switch (kind) {
-            ShelfKind.myTime => _myTimeFace(context, l10n, focused),
-            _ => _allAppsFace(context, l10n, focused),
-          },
+          builder: (context) => view != null
+              ? _Face(value: view.faint ? null : view.value, valueSize: kind.height > 1 ? 30 : 24,
+                  label: view.label, focused: focused, lit: view.lit, faint: view.faint)
+              : switch (kind) {
+                  ShelfKind.myTime => _myTimeFace(context, l10n, focused),
+                  _ => _allAppsFace(context, l10n, focused),
+                },
         ),
       ),
     );
@@ -228,8 +330,31 @@ class HomeShelfState extends State<HomeShelf> {
     );
   }
 
-  Future<void> _open(BuildContext context, ShelfKind kind) async {
+  Future<void> _open(BuildContext context, ShelfKind kind, [ShelfTileView? view]) async {
     if (_moving != null) return;
+    final home = _home;
+    if (view != null && home != null) {
+      final l10n = AppLocalizations.of(context)!;
+      if (view.faint) {
+        // Unavailable: one line, nothing else announces it
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(l10n.shelfNotAvailableNow(view.label))));
+        return;
+      }
+      home.attach();
+      try {
+        await ShelfStackPage.open(context,
+            view: () =>
+                _homeTiles(this.context).where((t) => t.kind.id == kind.id).firstOrNull ??
+                ShelfTileView(kind, label: view.label, faint: true),
+            changes: home,
+            channel: widget.channel);
+      } finally {
+        home.detach();
+      }
+      return;
+    }
     switch (kind) {
       case ShelfKind.myTime:
         final channel = widget.channel;
@@ -266,7 +391,7 @@ class HomeShelfState extends State<HomeShelf> {
 
   /// While moving: arrows move the tile one place in the order, OK or Back drops it.
   KeyEventResult _moveKey(LogicalKeyboardKey key, List<ShelfKind> order) {
-    final kind = _moving!;
+    final kind = order.firstWhere((k) => k.id == _moving!.id, orElse: () => _moving!);
     final int step = switch (key) {
       LogicalKeyboardKey.arrowLeft || LogicalKeyboardKey.arrowUp => -1,
       LogicalKeyboardKey.arrowRight || LogicalKeyboardKey.arrowDown => 1,
