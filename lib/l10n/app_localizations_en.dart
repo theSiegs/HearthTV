@@ -531,6 +531,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get continueWatching => 'Continue Watching';
 
   @override
+  String get shelfAllApps => 'All apps';
+
+  @override
+  String get shelfMyTime => 'My time';
+
+  @override
+  String get shelfMyTimeAway => 'Your time isn\'t available right now.';
+
+  @override
   String cwRowRecentlyIn(String app) {
     return 'Recently in $app';
   }

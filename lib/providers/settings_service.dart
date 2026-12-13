@@ -72,6 +72,8 @@ const String _continueWatchingShowDescriptionKey = "continue_watching_show_descr
 const String _continueWatchingOrderKey = "continue_watching_order";
 const String _hiddenWatchNextProgramIdsKey = "hidden_watch_next_program_ids";
 const String _hiddenWatchNextPackagesKey = "hidden_watch_next_packages";
+/// The shelf's tiles in this profile's order: tile-kind ids ("all_apps", "my_time"), never entity ids (ShelfOrder).
+const String _shelfOrderKey = "shelf_order";
 const String _startOnBootKey = "start_on_boot";
 // device_ prefix: shared by all profiles, never part of a per-profile layout
 const String _parentPinHashKey = "device_parent_pin_hash";
@@ -198,6 +200,7 @@ class SettingsService extends ChangeNotifier {
     _shareWatchHistoryKey,
     _hiddenWatchNextProgramIdsKey,
     _hiddenWatchNextPackagesKey,
+    _shelfOrderKey,
     _startOnBootKey,
     _showNotificationsWidgetInStatusBarKey,
     _autoHideNotificationsWidgetKey,
@@ -356,6 +359,11 @@ class SettingsService extends ChangeNotifier {
   List<String> get hiddenWatchNextProgramIds => _list(_hiddenWatchNextProgramIdsKey);
 
   List<String> get hiddenWatchNextPackages => _list(_hiddenWatchNextPackagesKey);
+
+  /// The shelf's order as this profile left it (empty: the default order). See ShelfOrder for how it's read.
+  List<String> get shelfOrder => _list(_shelfOrderKey);
+
+  Future<void> setShelfOrder(List<String> order) => _saveList(_shelfOrderKey, order);
 
   /// On unless turned off: on Google TV, Hearth then comes up after a restart instead of Google TV's home.
   bool get startOnBoot => _bool(_startOnBootKey, true);

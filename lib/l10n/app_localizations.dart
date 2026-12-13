@@ -934,6 +934,24 @@ abstract class AppLocalizations {
   /// **'Continue Watching'**
   String get continueWatching;
 
+  /// The shelf's tile below the dock that opens every app, and that page's heading (shown lowercase on the tile)
+  ///
+  /// In en, this message translates to:
+  /// **'All apps'**
+  String get shelfAllApps;
+
+  /// A kid's tile on the shelf below the dock: today's screen time (shown lowercase)
+  ///
+  /// In en, this message translates to:
+  /// **'My time'**
+  String get shelfMyTime;
+
+  /// Said once when a kid presses OK on the my time tile while Home Assistant hasn't said their time
+  ///
+  /// In en, this message translates to:
+  /// **'Your time isn\'t available right now.'**
+  String get shelfMyTimeAway;
+
   /// Heading of the row above the dock that shows the focused favourite app's own Continue Watching titles
   ///
   /// In en, this message translates to:

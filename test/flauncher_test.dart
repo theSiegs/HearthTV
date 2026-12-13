@@ -139,11 +139,14 @@ void main() {
     // The dock has no heading, and neither does a lone section below it.
     expect(find.text("Favorites"), findsNothing);
     expect(find.text("Applications"), findsNothing);
-    // The dock sits at the bottom of the first screen and the other sections start below it.
+    // The dock sits at the bottom of the first screen and the shelf starts below it; the other apps are on the
+    // all-apps page, behind the shelf's first tile.
     final screenHeight = tester.getSize(find.byType(FLauncher)).height;
     final dockBottom = tester.getBottomLeft(find.byType(HomeDock)).dy;
     expect(dockBottom, closeTo(screenHeight - 24, 1));
-    expect(tester.getTopLeft(find.byType(AppsGrid)).dy, greaterThan(dockBottom));
+    expect(tester.getTopLeft(find.byKey(const Key("home_shelf"))).dy, greaterThan(dockBottom));
+    expect(find.byKey(const Key("shelf_tile_all_apps")), findsOneWidget);
+    expect(find.byType(AppsGrid), findsNothing);
   });
 
   testWidgets("Wallpaper blurs while browsing the sections below the dock", (tester) async {
@@ -181,13 +184,14 @@ void main() {
     when(settingsService.dockEnabled).thenReturn(true);
 
     await _pumpWidgetWithProviders(tester, mkWallpaperService(), appsService, settingsService);
+    await openAllApps(tester);
 
     expect(find.byKey(Key("me.efesser.flauncher.2")), findsOneWidget);
     expect(find.text("Non-TV Apps"), findsNothing);
     expect(find.text("This category is empty."), findsNothing);
   });
 
-  testWidgets("Sections below the dock have no headings", (tester) async {
+  testWidgets("The all-apps page shows every section but the dock's, each as a grid", (tester) async {
     final appsService = mkAppService();
     final favoritesCategory = fakeCategory(name: "Favorites", order: 0, type: CategoryType.row);
     final tvAppsCategory = fakeCategory(name: "TV Apps", order: 1);
@@ -200,12 +204,19 @@ void main() {
     when(settingsService.dockEnabled).thenReturn(true);
 
     await _pumpWidgetWithProviders(tester, mkWallpaperService(), appsService, settingsService);
+    // Nothing of them on the home: they're behind the all-apps tile
+    expect(find.byType(AppsGrid), findsNothing);
+    await openAllApps(tester);
 
-    expect(find.text("TV Apps"), findsNothing);
-    expect(find.text("Games"), findsNothing);
-    // "Games" is a row section, but below the dock it wraps as a grid; the dock is the only row.
+    // "Games" is a row section, but on the page it wraps as a grid; the dock (under the page) is the only row.
     expect(find.byType(AppsGrid), findsNWidgets(2));
     expect(find.byType(CategoryRow), findsOneWidget);
+    expect(find.byKey(const Key("me.efesser.flauncher.3")), findsOneWidget);
+    // Back (the system's pop): the home, on the tile it came from
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key("all_apps_page")), findsNothing);
+    expect(shelfTileFocused(tester, "all_apps"), isTrue);
   });
 
   testWidgets("Up from the dock swaps it for Continue Watching, and Down swaps back", (tester) async {
@@ -522,8 +533,8 @@ void main() {
     await _pumpWidgetWithProviders(tester, mkWallpaperService(), appsService, settingsService);
     await tester.pumpAndSettle();
 
-    // Somewhere below the dock, the top bar, then the dock's first app
-    getFocusNodeForApp(tester, "com.example.app7")!.requestFocus();
+    // The shelf below the dock, the top bar, then the dock's first app
+    shelfTileNode(tester, "all_apps").requestFocus();
     await tester.pumpAndSettle();
     getProfileFocusNode(tester)!.requestFocus();
     await tester.pumpAndSettle();
@@ -807,10 +818,16 @@ void main() {
       when(settingsService.dockEnabled).thenReturn(dock);
       await _pumpWidgetWithProviders(tester, mkWallpaperService(), appsService, settingsService);
 
-      // Browsing further down
-      getFocusNodeForApp(tester, "me.efesser.flauncher.3")!.requestFocus();
-      await tester.pumpAndSettle();
-      expect(isAppCardFocused(tester, "me.efesser.flauncher.3"), isTrue);
+      // Browsing further down: the shelf below the dock, or the apps without one
+      if (dock) {
+        shelfTileNode(tester, "all_apps").requestFocus();
+        await tester.pumpAndSettle();
+        expect(shelfTileFocused(tester, "all_apps"), isTrue);
+      } else {
+        getFocusNodeForApp(tester, "me.efesser.flauncher.3")!.requestFocus();
+        await tester.pumpAndSettle();
+        expect(isAppCardFocused(tester, "me.efesser.flauncher.3"), isTrue);
+      }
 
       await pressHome(tester);
 
@@ -1603,6 +1620,7 @@ SettingsService mkSettingsService([MockSettingsService? mock]) {
   final settingsService = mock ?? MockSettingsService();
   when(settingsService.dateFormat).thenReturn(SettingsService.defaultDateFormat);
   when(settingsService.timeFormat).thenReturn(SettingsService.defaultTimeFormat);
+  when(settingsService.shelfOrder).thenReturn(const []);
   when(settingsService.appHighlightAnimationEnabled).thenReturn(true);
   when(settingsService.showCategoryTitles).thenReturn(true);
   when(settingsService.showCategoryAppCount).thenReturn(false);
@@ -1749,6 +1767,23 @@ FocusNode? getFocusNodeForApp(WidgetTester tester, String packageName) {
   if (inkWellFinder.evaluate().isEmpty) return null;
   final inkWell = tester.widget<InkWell>(inkWellFinder);
   return inkWell.focusNode;
+}
+
+/// The focus node of the shelf's tile of kind [id].
+FocusNode shelfTileNode(WidgetTester tester, String id) => tester
+    .widget<Focus>(find.descendant(of: find.byKey(Key("shelf_tile_$id")), matching: find.byType(Focus)).first)
+    .focusNode!;
+
+bool shelfTileFocused(WidgetTester tester, String id) => shelfTileNode(tester, id).hasFocus;
+
+/// From the dock: Down to the shelf's first tile (all apps), OK, and the page is up.
+Future<void> openAllApps(WidgetTester tester) async {
+  await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+  await tester.pumpAndSettle();
+  expect(shelfTileFocused(tester, "all_apps"), isTrue);
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await tester.pumpAndSettle();
+  expect(find.byKey(const Key("all_apps_page")), findsOneWidget);
 }
 
 FocusNode? getProfileFocusNode(WidgetTester tester) {

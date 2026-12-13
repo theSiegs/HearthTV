@@ -12,6 +12,9 @@ disagree about something Hearth TV owns, this page wins.
   ([home-assistant.md](../home-assistant.md#hearth-integration), [user-guide.md](../user-guide.md)).
 - Kids profiles on the TV, the lock that holds them, and the Parent PIN (kept on the TV and shared only with the household's other TVs).
 - TV-to-TV sync of a household's TVs ([household-sync.md](../household-sync.md)).
+- The shelf's per-profile `shelf_order`: a list of tile-kind ids (`all_apps`, `my_time`, later `media`, `lights`,
+  `dash:<heading>`), never entity ids. Ids it doesn't know are skipped and kinds it doesn't list follow in the default
+  order. It travels with the profile's layout and household sync like every other setting.
 - The profile provider's contract ([provider-contract.md](../provider-contract.md)) and the remote API's
   contract ([tv-remote-api.md](../tv-remote-api.md)).
 
@@ -38,6 +41,24 @@ Hearth TV shares a signing certificate with HearthTube; the provider and `/wallp
 | Home Assistant core REST and WebSocket APIs with the dashboard panel's long-lived token, outside Hearth's contract (Hearth gap 18) | Home Assistant | [ha-core.md](ha-core.md) |
 | Intent `com.thesiegs.hearthtube.action.OPEN_SETTINGS`, ACTION_VIEW YouTube watch links aimed at HearthTube, HearthTube's media session (title and channel) | HearthTube | HearthTube's docs/contracts/BOUNDARIES.md |
 | GitHub release feeds of Hearth TV and HearthTube (stable and latest), for updates | Hearth TV, HearthTube | `lib/providers/github_releases.dart` |
+
+### What the shelf below the dock consumes
+
+The shelf (design v2, `lib/widgets/shelf/`) reads these. When a provider isn't installed or is unavailable it steps
+down quietly and comes back by itself (shepherd standards: integration availability). Rows marked *later* are for
+shelf stages not built yet; today the shelf holds all apps and, for a kid, my time.
+
+| Provider | What the shelf consumes | Not installed | Unavailable |
+| --- | --- | --- | --- |
+| Home Assistant | *later:* state subscription, `get_services`, non-admin registry lists, service calls through one gate | all apps (+ my time for a kid) only | HA tiles greyed; no actions |
+| Hearth | today: the kid's time and holds (the time pill's source, `getHaLockState`); *later:* blocked and room sets, `people` map, `bluetooth_proxy.area` | no my time; kids get no controls | my time greyed with no value, or gone; kids read-only |
+| Mantel | *later:* `sensor.household_timers_<area>`, ember switches | no embers tile | embers greyed |
+| Docket | *later:* `docket.lists`, `docket.may` (lists/2) | no lists tile | lists greyed, no check-off |
+| Pigeon | *later:* `sensor.<person>_waiting` | no messages tile | greyed, no count |
+| Whereabouts | *later:* `sensor.<person>_whereabouts` | Home Assistant's `person.*` home/away | that face greyed |
+| Glint | `glint-tokens.json` and the fonts, copied in at build time (`assets/glint/SOURCE.md` pins them) | — | — |
+| Music Assistant | *later:* its `media_player` entities | other players only | its players leave the stack |
+| House news (HA core) | *later:* device-class sensors, weather alerts | no tile | the sensor drops out; the tile greys when none |
 
 ## Must not
 

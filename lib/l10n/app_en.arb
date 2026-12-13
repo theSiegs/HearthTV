@@ -412,6 +412,12 @@
     "notificationBell": "Notification Bell",
     "autoHideNotificationBell": "Auto-hide Notification Bell",
     "continueWatching": "Continue Watching",
+    "shelfAllApps": "All apps",
+    "@shelfAllApps": {"description": "The shelf's tile below the dock that opens every app, and that page's heading (shown lowercase on the tile)"},
+    "shelfMyTime": "My time",
+    "@shelfMyTime": {"description": "A kid's tile on the shelf below the dock: today's screen time (shown lowercase)"},
+    "shelfMyTimeAway": "Your time isn't available right now.",
+    "@shelfMyTimeAway": {"description": "Said once when a kid presses OK on the my time tile while Home Assistant hasn't said their time"},
     "cwRowRecentlyIn": "Recently in {app}",
     "@cwRowRecentlyIn": {
         "description": "Heading of the row above the dock that shows the focused favourite app's own Continue Watching titles",

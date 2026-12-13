@@ -249,6 +249,20 @@ void main() {
       expect(sharedPreferences.getString("device_setup_decisions"), isNotNull);
     });
 
+    test("carry the shelf's order: A's goes with A, and B, whose layout lacks one, gets the default", () async {
+      final settingsService = SettingsService(sharedPreferences);
+      // B's layout, saved before there was a shelf order
+      await backupService.saveProfileLayout("user:11", settingsService);
+      // A puts my time first
+      await settingsService.setShelfOrder(["my_time", "all_apps"]);
+      await backupService.saveProfileLayout("user:0:alex", settingsService);
+
+      expect(await backupService.loadProfileLayout("user:11", settingsService), isTrue);
+      expect(settingsService.shelfOrder, isEmpty);
+      expect(await backupService.loadProfileLayout("user:0:alex", settingsService), isTrue);
+      expect(settingsService.shelfOrder, ["my_time", "all_apps"]);
+    });
+
     test("a profile without a saved layout reports none", () async {
       final settingsService = SettingsService(sharedPreferences);
       expect(await backupService.loadProfileLayout("New Person", settingsService), isFalse);
@@ -351,6 +365,23 @@ void main() {
       expect(app1.hidden, isTrue);
       expect((await database.getCategories()).map((c) => c.name), ["Favorites"]);
       expect((await database.getAppsCategories()).map((ac) => ac.appPackageName), ["com.test.app1"]);
+    });
+
+    test("carries the shelf's order to the profile on another TV", () async {
+      await installApps();
+      final settingsService = SettingsService(sharedPreferences);
+      final layout = SharedLayout.fromBackup({
+        "settings": {"shelf_order": ["my_time", "all_apps"]},
+        "apps": [],
+        "categories": [],
+        "appsCategories": [],
+        "spacers": [],
+      }, settingKeys: settingsService.settingKeys);
+      final fitted = layout.forInstalled(await backupService.installedApps());
+
+      await backupService.applySharedLayout("user:11", fitted.backup, settingsService, live: true);
+
+      expect(settingsService.shelfOrder, ["my_time", "all_apps"]);
     });
 
     test("waits in that profile's layout until it is switched to", () async {

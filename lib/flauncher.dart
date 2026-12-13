@@ -57,6 +57,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:flauncher/widgets/app_card.dart';
 import 'package:flauncher/widgets/continue_watching_row.dart';
+import 'package:flauncher/widgets/shelf/shelf.dart';
 import 'package:flauncher/providers/watch_next_service.dart';
 import 'package:flauncher/providers/settings_service.dart';
 import 'package:flauncher/providers/profile_service.dart';
@@ -116,6 +117,9 @@ class _FLauncherState extends State<FLauncher> {
 
   /// The followed favourite's row has titles (set as the home builds).
   bool _followAvailable = false;
+
+  /// The shelf below the dock, for Down from the dock (its first tile).
+  final GlobalKey<HomeShelfState> _shelfKey = GlobalKey();
 
   /// A search's results are in the dock's spot (Continue Watching's place), as Continue Watching takes it.
   bool _showingSearch = false;
@@ -613,6 +617,13 @@ class _FLauncherState extends State<FLauncher> {
       }
       return KeyEventResult.ignored;
     }
+    // Down: the shelf's first tile (all apps unless the profile moved it), never whatever is nearest on screen
+    if (key == LogicalKeyboardKey.arrowDown) {
+      final first = _shelfKey.currentState?.firstTile;
+      if (first == null || first.context == null) return KeyEventResult.ignored;
+      if (event is KeyDownEvent) first.requestFocus();
+      return KeyEventResult.handled;
+    }
     if (key != LogicalKeyboardKey.arrowUp) return KeyEventResult.ignored;
     if (searchActive) return _searchUpFromDock(node, event);
     if (event is KeyUpEvent) return KeyEventResult.ignored;
@@ -985,8 +996,6 @@ class _FLauncherState extends State<FLauncher> {
     _showDetailsScrim(showRecents || showSearch || showOverlay);
     _recentsAvailable = continueWatchingActive;
     final String? followPackage = showSearch || showOverlay ? null : _followPackage;
-    final List<LauncherSection> belowDock =
-        sections.where((s) => s != favorites && !(s is Category && s.applications.isEmpty)).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1139,10 +1148,17 @@ class _FLauncherState extends State<FLauncher> {
             ],
           ),
         ),
+        // The shelf: Glint tiles, all apps first by default (its tile opens every app on a page of its own)
         Focus(
           focusNode: _belowDockFocusNode,
-          child: _sections(belowDock,
-              firstCategoryAlreadyFound: true, showTitles: false, allGrids: true),
+          child: HomeShelf(
+            key: _shelfKey,
+            channel: context.read<FLauncherChannel?>(),
+            onUpFromTop: () {
+              _focusDock();
+              _scrollController.animateTo(0, duration: const Duration(milliseconds: 150), curve: Curves.easeInOut);
+            },
+          ),
         ),
       ],
     );
