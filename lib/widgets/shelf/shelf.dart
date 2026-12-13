@@ -327,7 +327,14 @@ class _ShelfTileFrameState extends State<_ShelfTileFrame> {
             decoration: BoxDecoration(
               borderRadius: shape,
               boxShadow: _focused
-                  ? [BoxShadow(color: GlintLook.accent.withValues(alpha: 0.45), blurRadius: 16, spreadRadius: 1)]
+                  ? [
+                      // Outside the tile only: under the see-through glass a glow would tint the whole face
+                      BoxShadow(
+                          color: GlintLook.accent.withValues(alpha: 0.45),
+                          blurRadius: 16,
+                          spreadRadius: 1,
+                          blurStyle: BlurStyle.outer),
+                    ]
                   : null,
             ),
             child: Stack(fit: StackFit.expand, children: [

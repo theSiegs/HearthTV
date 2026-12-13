@@ -85,11 +85,10 @@ class _AllAppsPageState extends State<AllAppsPage> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       key: const Key("all_apps_page"),
-      backgroundColor: Colors.transparent,
-      body: Stack(children: [
-        // Glint's dark glass over the home, dense enough to read on without a blur (a blur costs the TV a frame)
-        const Positioned.fill(child: ColoredBox(color: Color(0xE60E1016))),
-        SingleChildScrollView(
+      // Glint's dark glass over the whole home, dense enough to read on without a blur (a blur costs the TV a frame)
+      backgroundColor: const Color(0xE60E1016),
+      body: SizedBox.expand(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 28, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,7 +111,7 @@ class _AllAppsPageState extends State<AllAppsPage> {
             ],
           ),
         ),
-      ]),
+      ),
     );
   }
 }
