@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BooleanSupplier;
 
 /**
  * Google TV runs every profile but the TV owner's as a hidden Android profile user (type com.android.tv.profile)
@@ -47,6 +48,8 @@ final class ProfileUsers {
     private static final String EMAIL_PREFIX = "email|";
     private static final String KEY_PREFIX = "user:";
     private static final String SCREEN_TIME_SERIAL = "screen_time_up_serial";
+    /** "kid|serial": that profile's user was once seen supervised, so it stays a kid while supervision can't be read. */
+    private static final String KID_PREFIX = "kid|";
 
     /**
      * Restrictions Family Link puts on a supervised (kids) profile's user, whatever the parent allows: on the
@@ -227,11 +230,32 @@ final class ProfileUsers {
     /**
      * Whether the active profile is a kids profile: its user is supervised by Family Link (Google's own record,
      * readable for the profiles of Hearth's user), not merely missing some app approvals. Only when that can't
-     * be read does it fall back to Google TV suspending unapproved apps.
+     * be read does it fall back, without loosening ({@link #kidsDecision}).
      */
     static boolean isKids(Context context) {
-        Boolean supervised = isSupervised(context, settledSerial(context));
-        return supervised != null ? supervised : anySuspended(context.getPackageManager());
+        long serial = settledSerial(context);
+        Boolean supervised = isSupervised(context, serial);
+        if (Boolean.TRUE.equals(supervised) && serial != UNKNOWN && !seenKid(context, serial)) {
+            prefs(context).edit().putBoolean(KID_PREFIX + serial, true).apply();
+        }
+        boolean seenKid = supervised == null && serial != UNKNOWN && seenKid(context, serial);
+        return kidsDecision(supervised, seenKid, () -> anySuspended(context.getPackageManager()));
+    }
+
+    /**
+     * Kid detection rule 1 (Glint's docs/contracts/kid-detection.md) for a profile on a TV, where Hearth TV is the
+     * authority. Family Link supervision, when it can be read, decides. When it can't, it keeps its last known kid
+     * answer for that profile ({@code seenKid}): unknown never loosens. Otherwise the weakest guess, Google TV
+     * suspending apps in Hearth's user, which it does only for a kids profile. The rule's explicit Kid On/Off and
+     * Hearth's person kind have no input on a TV yet (the TV has no such switch; device contract 3 sends no kind).
+     */
+    static boolean kidsDecision(Boolean supervised, boolean seenKid, BooleanSupplier anySuspended) {
+        if (supervised != null) return supervised;
+        return seenKid || anySuspended.getAsBoolean();
+    }
+
+    private static boolean seenKid(Context context, long serial) {
+        return prefs(context).getBoolean(KID_PREFIX + serial, false);
     }
 
     /**
