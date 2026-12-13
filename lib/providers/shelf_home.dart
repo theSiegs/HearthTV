@@ -122,7 +122,10 @@ class ShelfHome extends ChangeNotifier {
       entities.toList()..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
   /// Whether [entity] can't be read now (it exists, but `unavailable` or `unknown`).
-  static bool unavailable(HaEntity entity) => entity.state == "unavailable" || entity.state == "unknown";
+  /// A scene, script or button is `unknown` until first used, which is normal: only `unavailable` counts for those.
+  static bool unavailable(HaEntity entity) =>
+      entity.state == "unavailable" ||
+      (entity.state == "unknown" && !const {"scene", "script", "button"}.contains(entity.domain));
 
   /// The shelf is in use: connect (once) and stay until [detach].
   void attach() {

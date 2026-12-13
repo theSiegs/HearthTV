@@ -201,6 +201,18 @@ void main() {
       expect(tile(adult(), "climate").faint, isFalse);
     });
 
+    test("a scene that hasn't run yet (unknown) still runs; an unavailable one doesn't", () async {
+      await ready();
+      server.change("scene.den_movie", "unknown");
+      await until(() => home.entities["scene.den_movie"]?.state == "unknown");
+      final routines = tile(adult(), "routines");
+      expect(routines.faint, isFalse);
+      expect(routines.rows.single.actions.single.service, "turn_on");
+      server.change("scene.den_movie", "unavailable");
+      await until(() => home.entities["scene.den_movie"]?.state == "unavailable");
+      expect(tile(adult(), "routines").faint, isTrue);
+    });
+
     test("what isn't there isn't drawn, and comes back when it is", () async {
       await ready();
       server.remove("climate.den");
