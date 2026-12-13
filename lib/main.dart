@@ -50,7 +50,9 @@ import 'package:flauncher/providers/update_deferral.dart';
 import 'package:flauncher/providers/update_service.dart';
 import 'package:flauncher/providers/held_apps.dart';
 import 'package:flauncher/providers/profile_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -63,6 +65,10 @@ Future<void> main() async {
   // until the first key press, so a dialog that opens as Hearth starts showed no selected button.
   FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
   await initializeDateFormatting();
+  // Glint's faces are Selawik's: its licence goes with them into About → licences
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(["Selawik (Glint Sans)"], await rootBundle.loadString("assets/glint/SELAWIK-OFL.txt"));
+  });
 
   // Configure LRU Image Cache bounds to preserve RAM on Android TV devices
   PaintingBinding.instance.imageCache.maximumSizeBytes = 50 * 1024 * 1024; // 50MB max RAM

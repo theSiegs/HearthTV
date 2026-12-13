@@ -17,6 +17,7 @@
 
 import 'dart:math';
 
+import 'package:flauncher/glint_look.dart';
 import 'package:flutter/material.dart';
 
 /// How the home screen's cards look in each card style (the `themes` setting).
@@ -56,6 +57,10 @@ class CardStyle {
   static const CardStyle _minimal = CardStyle._(radius: 4, focusScale: 1.05, focusElevation: 6);
   static const CardStyle _capsule = CardStyle._(radius: 100, twoTone: true);
 
+  /// Glint's tiles: its corners, a 6 % grow and a 4 dp accent ring with a soft glow (design §5).
+  static const CardStyle _glint = CardStyle._(
+      radius: GlintLook.corner, focusScale: GlintLook.focusScale, glow: true, outlineWidth: GlintLook.focusRingWidth);
+
   /// The style for a `themes` value; anything unknown gets the modern style.
   static CardStyle of(String theme) => switch (theme) {
         'premium' => _premium,
@@ -64,8 +69,15 @@ class CardStyle {
         'classic' => _classic,
         'minimal' => _minimal,
         'capsule' => _capsule,
+        glintStyle => _glint,
         _ => _modern,
       };
+
+  /// The `themes` value of Glint's look.
+  static const String glintStyle = 'glint';
+
+  /// Whether a `themes` value is Glint's look: the dock and the shelf then wear Glint's glass.
+  static bool isGlint(String theme) => theme == glintStyle;
 
   BorderRadius get borderRadius => BorderRadius.circular(radius);
 

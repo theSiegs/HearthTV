@@ -2176,6 +2176,10 @@
     "@accentIceBlue": {
         "description": "Accent colour swatch name on the Accent Color page"
     },
+    "accentEmber": "Ember",
+    "@accentEmber": {
+        "description": "Accent colour swatch name on the Accent Color page: Glint's warm orange accent"
+    },
     "accentSelected": "Selected Accent",
     "@accentSelected": {
         "description": "Label next to the current colour's dot at the bottom of the Accent Color page"
@@ -2207,6 +2211,10 @@
     "cardStyleCapsule": "Capsule",
     "@cardStyleCapsule": {
         "description": "Card style choice on the Card style page, also shown next to Card style under Look"
+    },
+    "cardStyleGlint": "Glint",
+    "@cardStyleGlint": {
+        "description": "Card style choice on the Card style page: the look of the Glint apps (glass tiles, a warm accent ring). Glint is a name, not translated"
     },
     "dockFavoritesDock": "Favorites dock",
     "@dockFavoritesDock": {

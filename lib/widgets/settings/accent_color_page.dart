@@ -44,6 +44,7 @@ class AccentColorPage extends StatelessWidget {
         (accentColorAmber, localizations.accentAmber),
         (accentColorRose, localizations.accentRose),
         (accentColorIceBlue, localizations.accentIceBlue),
+        (accentColorEmber, localizations.accentEmber),
       ];
 
   const AccentColorPage({super.key});

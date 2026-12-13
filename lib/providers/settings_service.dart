@@ -137,6 +137,8 @@ const String accentColorLime = "AEEA00";
 const String accentColorAmber = "FFAB00";
 const String accentColorRose = "FF4081";
 const String accentColorIceBlue = "80D8FF";
+/// Glint's Ember (`colors.accent.default`): the accent of Glint's look.
+const String accentColorEmber = "F0955A";
 
 /// An "RRGGBB" accent hex as an opaque color; one that doesn't parse is purple.
 Color accentColorFromHex(String hex) => Color(int.tryParse("0xFF$hex") ?? 0xFF7C4DFF);

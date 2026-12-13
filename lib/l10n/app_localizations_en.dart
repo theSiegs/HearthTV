@@ -1891,6 +1891,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accentIceBlue => 'Ice Blue';
 
   @override
+  String get accentEmber => 'Ember';
+
+  @override
   String get accentSelected => 'Selected Accent';
 
   @override
@@ -1913,6 +1916,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cardStyleCapsule => 'Capsule';
+
+  @override
+  String get cardStyleGlint => 'Glint';
 
   @override
   String get dockFavoritesDock => 'Favorites dock';

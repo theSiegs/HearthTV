@@ -40,6 +40,7 @@ class LookSettingsPage extends StatelessWidget {
         "classic": localizations.cardStyleClassic,
         "minimal": localizations.cardStyleMinimal,
         "capsule": localizations.cardStyleCapsule,
+        "glint": localizations.cardStyleGlint,
       };
 
   const LookSettingsPage({super.key});

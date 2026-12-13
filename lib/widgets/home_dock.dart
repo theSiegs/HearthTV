@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import 'package:flauncher/glint_look.dart';
 import 'package:flauncher/models/category.dart';
 import 'package:flauncher/providers/settings_service.dart';
 import 'package:flauncher/widgets/card_style.dart';
@@ -88,12 +89,18 @@ class _DockGlass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A dark tint for light wallpapers, a faint light one otherwise, and an edge that catches the light
-    final tint = look.dark ? const Color(0x59000000) : const Color(0x1AFFFFFF);
-    final edge = look.dark ? const Color(0x14FFFFFF) : const Color(0x26FFFFFF);
-    Widget glass = DecoratedBox(
-      decoration: BoxDecoration(color: tint, borderRadius: shape, border: Border.all(color: edge, width: 1.5)),
-    );
+    Widget glass;
+    if (CardStyle.isGlint(look.theme)) {
+      // Glint's glass: its dark smoke, a white hairline and the warm shine along the top
+      glass = GlintGlass(shape: shape);
+    } else {
+      // A dark tint for light wallpapers, a faint light one otherwise, and an edge that catches the light
+      final tint = look.dark ? const Color(0x59000000) : const Color(0x1AFFFFFF);
+      final edge = look.dark ? const Color(0x14FFFFFF) : const Color(0x26FFFFFF);
+      glass = DecoratedBox(
+        decoration: BoxDecoration(color: tint, borderRadius: shape, border: Border.all(color: edge, width: 1.5)),
+      );
+    }
     if (look.frosted) glass = FrostedGlass(sigma: 12, child: glass);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -103,4 +110,35 @@ class _DockGlass extends StatelessWidget {
       child: ClipRRect(borderRadius: shape, child: glass),
     );
   }
+}
+
+/// Glint's glass, filling its parent: [GlintLook.glass] with the hairline edge and the warm shine along the top. No
+/// blur of its own: the dock frosts behind it when its setting says so, and below the dock the page already blurs.
+class GlintGlass extends StatelessWidget {
+  final BorderRadius shape;
+
+  /// Faint: an unavailable tile (design §8), the glass without its shine.
+  final bool faint;
+
+  const GlintGlass({super.key, required this.shape, this.faint = false});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        key: const Key("glint_glass"),
+        decoration: BoxDecoration(
+          color: GlintLook.glass,
+          borderRadius: shape,
+          border: Border.all(color: GlintLook.hairline, width: GlintLook.hairlineWidth),
+        ),
+        child: faint
+            ? null
+            : Align(
+                alignment: Alignment.topCenter,
+                child: Padding(
+                  // Inside the corners, so the line doesn't run past their curve
+                  padding: EdgeInsets.symmetric(horizontal: shape.topLeft.x),
+                  child: Container(height: GlintLook.shineHeight, color: GlintLook.shine),
+                ),
+              ),
+      );
 }

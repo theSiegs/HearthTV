@@ -3161,6 +3161,12 @@ abstract class AppLocalizations {
   /// **'Ice Blue'**
   String get accentIceBlue;
 
+  /// Accent colour swatch name on the Accent Color page: Glint's warm orange accent
+  ///
+  /// In en, this message translates to:
+  /// **'Ember'**
+  String get accentEmber;
+
   /// Label next to the current colour's dot at the bottom of the Accent Color page
   ///
   /// In en, this message translates to:
@@ -3208,6 +3214,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Capsule'**
   String get cardStyleCapsule;
+
+  /// Card style choice on the Card style page: the look of the Glint apps (glass tiles, a warm accent ring). Glint is a name, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'Glint'**
+  String get cardStyleGlint;
 
   /// Switch on the Dock & labels page
   ///

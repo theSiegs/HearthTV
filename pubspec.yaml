@@ -55,3 +55,16 @@ flutter:
     - assets/logo.png
     # TMDB's approved logo (themoviedb.org/about/logos-attribution), shown in About as its terms require
     - assets/tmdb_logo.svg
+    # Glint's look, copied at build time (assets/glint/SOURCE.md): its tokens and Selawik's licence
+    - assets/glint/glint-tokens.json
+    - assets/glint/SELAWIK-OFL.txt
+  fonts:
+    # Glint Sans (Selawik Light and Semilight with tabular figures) and Selawik Semibold, from Glint; SIL OFL 1.1
+    - family: GlintSans
+      fonts:
+        - asset: assets/glint/fonts/glint_sans_light.ttf
+          weight: 300
+        - asset: assets/glint/fonts/glint_sans_semilight.ttf
+          weight: 400
+        - asset: assets/glint/fonts/selawik_semibold.ttf
+          weight: 600
