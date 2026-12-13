@@ -451,8 +451,12 @@
     "shelfQuieter": "Quieter",
     "shelfLouder": "Louder",
     "shelfRun": "Run",
-    "shelfDimmer": "Dimmer",
-    "shelfBrighter": "Brighter",
+    "shelfBrightness": "Brightness {pct}%",
+    "@shelfBrightness": {
+        "placeholders": {
+            "pct": {"type": "int"}
+        }
+    },
     "shelfDidntGoThrough": "That didn't go through.",
     "@shelfDidntGoThrough": {"description": "Said once when a shelf action didn't reach Home Assistant"},
     "shelfNotAllowed": "That isn't allowed.",

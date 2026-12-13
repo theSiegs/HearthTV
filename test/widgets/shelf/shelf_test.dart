@@ -257,6 +257,33 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets("the brightness bar: arrows move it, and the light is set once, after they rest", (tester) async {
+      server.states["light.den_lamp"] = {
+        "s": "on",
+        "a": {"friendly_name": "Den lamp", "brightness": 128}
+      };
+      await pumpShelf(tester);
+      await waitFor(tester, tile("lights"));
+      await tester.tap(tile("lights"));
+      await tester.pumpAndSettle();
+      final bar = find.byKey(const Key("shelf_brightness_light.den_lamp"));
+      expect(bar, findsOneWidget);
+      expect(find.text("50%"), findsOneWidget);
+      // From Turn off, Right reaches the bar; two more presses there go to 70 %
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text("70%"), findsOneWidget);
+      verifyNever(channel.shelfCall(any, "light", "turn_on", any, value: anyNamed("value")));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump();
+      verify(channel.shelfCall("user:0", "light", "turn_on", "light.den_lamp", value: 70)).called(1);
+      await finish(tester);
+    });
+
     testWidgets("a kid sees what Hearth refused read only, with no actions to press", (tester) async {
       when(channel.getHaLockState()).thenAnswer((_) async => _kid);
       when(channel.shelfKidMay(any, any))
@@ -273,6 +300,36 @@ void main() {
       expect(find.byKey(const Key("shelf_action_light.den_lamp_turn_on_")), findsOneWidget);
       expect(find.byKey(const Key("shelf_action_switch.fireplace_turn_on_")), findsNothing);
       expect(find.textContaining("Look only"), findsOneWidget);
+      await finish(tester);
+    });
+
+    testWidgets("Hearth saying its kid answers changed drops the old answer and asks again", (tester) async {
+      when(channel.getHaLockState()).thenAnswer((_) async => _kid);
+      var asks = 0;
+      when(channel.shelfKidMay(any, any)).thenAnswer((_) async {
+        asks++;
+        return asks == 1
+            ? (mapped: true, allowed: {"light.den_lamp"})
+            : (mapped: true, allowed: <String>{});
+      });
+      profiles.setKids(true);
+      await pumpShelf(tester);
+      await waitFor(tester, tile("lights"));
+      Future<void> settle() async {
+        for (var i = 0; i < 10; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump();
+        }
+      }
+
+      await settle();
+      expect(asks, 1);
+      server.fire("hearth_kid_controls_changed", {"version": 2});
+      await settle();
+      expect(asks, 2);
+      await tester.tap(tile("lights"));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key("shelf_action_light.den_lamp_turn_on_")), findsNothing);
       await finish(tester);
     });
 

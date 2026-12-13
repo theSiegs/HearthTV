@@ -188,16 +188,38 @@ void main() {
           "unlock");
     });
 
-    test("a dimmable light that's on steps dimmer and brighter by a fifth", () async {
+    test("Hearth's hearth_kid_controls_changed moves kidRules; each new connection does too", () async {
+      await ready();
+      final first = home.kidRules;
+      expect(first, greaterThan(0));
+      server.fire("hearth_kid_controls_changed", {"version": 7});
+      await until(() => home.kidRules == first + 1);
+      server.fire("some_other_event");
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(home.kidRules, first + 1);
+    });
+
+    test("a token that may not listen to the event still reaches ready", () async {
+      server.refuseEvents = true;
+      await ready();
+      expect(home.status, ShelfHomeStatus.ready);
+      expect(home.kidRules, greaterThan(0));
+    });
+
+    test("a dimmable light that's on carries its brightness for the bar; off or refused, none", () async {
       await ready();
       server.change("light.den_lamp", "on", {"brightness": 128});
       await until(() => home.entities["light.den_lamp"]?.attributes["brightness"] == 128);
       final lamp = tile(adult(), "lights").rows.firstWhere((r) => r.entity.entityId == "light.den_lamp");
-      expect(lamp.actions.map((a) => a.toString()), [
-        "light.turn_off(light.den_lamp)",
-        "light.turn_on(light.den_lamp, 30)",
-        "light.turn_on(light.den_lamp, 70)",
-      ]);
+      expect(lamp.actions.map((a) => a.toString()), ["light.turn_off(light.den_lamp)"]);
+      expect(lamp.brightness, 50);
+      final refused = tile(ShelfHomeTiles.build(l10n, home, kid: true, kidMapped: true, kidAllowed: const {}), "lights")
+          .rows
+          .firstWhere((r) => r.entity.entityId == "light.den_lamp");
+      expect(refused.brightness, isNull);
+      server.change("light.den_lamp", "off");
+      await until(() => home.entities["light.den_lamp"]?.state == "off");
+      expect(tile(adult(), "lights").rows.firstWhere((r) => r.entity.entityId == "light.den_lamp").brightness, isNull);
     });
 
     test("an unavailable entity is read only; all of a tile unavailable greys it with no value", () async {

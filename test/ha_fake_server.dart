@@ -51,6 +51,10 @@ class HaFakeServer {
   /// Service calls answer with an error while this is set.
   bool failServices = false;
 
+  /// subscribe_events is refused (a user that may not listen to that event).
+  bool refuseEvents = false;
+  final List<(WebSocket, int, String?)> _eventSubs = [];
+
   /// The area registry ({area_id, name}), the device registry ({id, area_id}) and list_for_display's entities
   /// ({ei, di?, ai?, hb?, ec?}). Null: the command fails, as for a user who may not read it.
   List<Map<String, Object?>>? areas = const [];
@@ -110,21 +114,32 @@ class HaFakeServer {
     }, onDone: () {
       _sockets.remove(socket);
       _entitySubs.removeWhere((s) => s.$1 == socket);
+      _eventSubs.removeWhere((s) => s.$1 == socket);
     });
   }
 
-  void _result(WebSocket socket, int id, Object? result) =>
-      socket.add(jsonEncode({"id": id, "type": "result", "success": true, "result": result}));
+  /// A client that already hung up gets nothing, as from a real server.
+  void _send(WebSocket socket, Object? message) {
+    if (socket.closeCode != null) return;
+    try {
+      socket.add(jsonEncode(message));
+    } on StateError {
+      // closed between the check and the write
+    }
+  }
 
-  void _error(WebSocket socket, int id, String code) => socket.add(jsonEncode({
+  void _result(WebSocket socket, int id, Object? result) =>
+      _send(socket, {"id": id, "type": "result", "success": true, "result": result});
+
+  void _error(WebSocket socket, int id, String code) => _send(socket, {
         "id": id,
         "type": "result",
         "success": false,
         "error": {"code": code, "message": code}
-      }));
+      });
 
   void _event(WebSocket socket, int id, Object? event) =>
-      socket.add(jsonEncode({"id": id, "type": "event", "event": event}));
+      _send(socket, {"id": id, "type": "event", "event": event});
 
   void _answer(WebSocket socket, Map<String, dynamic> msg) {
     final id = msg["id"] as int;
@@ -170,6 +185,12 @@ class HaFakeServer {
             ? _error(socket, id, "unauthorized")
             : _result(socket, id, {"entity_categories": {"0": "config", "1": "diagnostic"}, "entities": entityRegistry});
       case "subscribe_events":
+        if (refuseEvents) {
+          _error(socket, id, "unauthorized");
+        } else {
+          _eventSubs.add((socket, id, msg["event_type"] as String?));
+          _result(socket, id, null);
+        }
       case "unsubscribe_events":
         _result(socket, id, null);
       case "subscribe_entities":
@@ -228,6 +249,14 @@ class HaFakeServer {
                     }
                   }
                 });
+    }
+  }
+
+  /// Fires [eventType] to whoever subscribed to it (or to every event).
+  void fire(String eventType, [Map<String, Object?> data = const {}]) {
+    for (final (socket, id, type) in _eventSubs) {
+      if (type != null && type != eventType) continue;
+      _event(socket, id, {"event_type": eventType, "data": data, "origin": "LOCAL"});
     }
   }
 

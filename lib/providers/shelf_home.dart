@@ -92,8 +92,14 @@ class ShelfHome extends ChangeNotifier {
   Future<void>? _starting;
   bool _disposed = false;
   int _generation = 0;
+  int _kidRules = 0;
+  Future<void> Function()? _unsubscribeKidRules;
 
   ShelfHomeStatus get status => _status;
+
+  /// Goes up each time Hearth says its kid rule's answers may have changed (hearth_kid_controls_changed), and on
+  /// every new connection: a kid's shelf asks again whenever it moves.
+  int get kidRules => _kidRules;
 
   /// The entity ids in the TV's area.
   Set<String> get room => _room;
@@ -202,9 +208,13 @@ class ShelfHome extends ChangeNotifier {
       _room = room.ids;
       _areaName = room.name;
       await _follow(s, {...room.ids, ...ids});
+      await _followKidRules(s);
+      if (_socket != s) return;
+      _kidRules++;
       _failures = 0;
       _set(ShelfHomeStatus.ready);
     } catch (err) {
+      if (_disposed || generation != _generation) return;
       noteFailure('shelf_home', err);
       _failed();
     }
@@ -289,10 +299,29 @@ class ShelfHome extends ChangeNotifier {
     });
   }
 
+  /// Hearth's word that its kid answers may have changed. Without it (a token that may not subscribe to it, an older
+  /// Hearth) the shelf still asks again on each new connection, as the contract says for a surface that can't listen.
+  Future<void> _followKidRules(HaSocket s) async {
+    final previous = _unsubscribeKidRules;
+    _unsubscribeKidRules = null;
+    if (previous != null) unawaited(previous().catchError((_) {}));
+    try {
+      _unsubscribeKidRules =
+          await s.subscribe({"type": "subscribe_events", "event_type": "hearth_kid_controls_changed"}, (event) {
+        if (_socket != s || _disposed) return;
+        _kidRules++;
+        notifyListeners();
+      });
+    } catch (err) {
+      noteFailure('shelf_home', err);
+    }
+  }
+
   void _onDropped(HaSocket s) {
     if (_socket != s || _disposed) return;
     _socket = null;
     _unsubscribe = null;
+    _unsubscribeKidRules = null;
     _failed();
   }
 
@@ -313,10 +342,13 @@ class ShelfHome extends ChangeNotifier {
     final s = _socket;
     _socket = null;
     _unsubscribe = null;
+    _unsubscribeKidRules = null;
     if (s != null) await s.close();
   }
 
   void _set(ShelfHomeStatus status) {
+    // A start still in flight when the home goes away ends here quietly
+    if (_disposed) return;
     if (_status == status) {
       notifyListeners();
       return;

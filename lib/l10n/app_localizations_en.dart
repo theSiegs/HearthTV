@@ -612,10 +612,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shelfRun => 'Run';
 
   @override
-  String get shelfDimmer => 'Dimmer';
-
-  @override
-  String get shelfBrighter => 'Brighter';
+  String shelfBrightness(int pct) {
+    return 'Brightness $pct%';
+  }
 
   @override
   String get shelfDidntGoThrough => 'That didn\'t go through.';

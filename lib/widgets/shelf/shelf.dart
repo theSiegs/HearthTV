@@ -151,7 +151,8 @@ class HomeShelfState extends State<HomeShelf> {
     if (home.status != ShelfHomeStatus.ready) return;
     final ids = {...home.room, ...home.doors.map((e) => e.entityId)}.toList()..sort();
     final key = _profileKey;
-    final asked = "$key|${ids.join(",")}";
+    // A new connection or Hearth's hearth_kid_controls_changed moves kidRules: the last answer is dropped
+    final asked = "$key|${home.kidRules}|${ids.join(",")}";
     if (asked == _kidAskedFor) return;
     _kidAskedFor = asked;
     final answer = await channel.shelfKidMay(key, ids);

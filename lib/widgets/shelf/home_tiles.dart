@@ -44,7 +44,10 @@ class ShelfRow {
   /// A kid may not act on it (Hearth's rule): drawn read only, with a lock.
   final bool refused;
 
-  const ShelfRow(this.entity, this.state, this.actions, {this.refused = false});
+  /// A dimmable light that's on and may be acted on: its brightness now, 1–100 (drawn as a bar). Null: no bar.
+  final int? brightness;
+
+  const ShelfRow(this.entity, this.state, this.actions, {this.refused = false, this.brightness});
 }
 
 /// What a Home Assistant tile shows: its face and its rows.
@@ -70,6 +73,13 @@ class ShelfTileView {
 /// - For a kid, a row acts only when Hearth's rule allowed its entity ([kidAllowed]); anything else is read only.
 ///   Kids never get scene/script/lock actions Hearth didn't allow, and the people tile is read only for everyone.
 abstract final class ShelfHomeTiles {
+  /// A light that's on and reports a brightness: that brightness in percent, 1–100. Anything else: null.
+  static int? brightnessOf(HaEntity e) {
+    if (e.domain != "light" || e.state != "on") return null;
+    final b = e.attributes["brightness"];
+    return b is num ? (b / 255 * 100).round().clamp(1, 100) : null;
+  }
+
   static List<ShelfTileView> build(
     AppLocalizations l10n,
     ShelfHome home, {
@@ -86,7 +96,9 @@ abstract final class ShelfHomeTiles {
     ShelfRow row(HaEntity e, List<ShelfAction> actions) {
       final readable = !ShelfHome.unavailable(e) && !lost;
       final allowed = may(e);
-      return ShelfRow(e, _state(l10n, e), readable && allowed ? actions : const [], refused: !allowed);
+      final acts = readable && allowed;
+      return ShelfRow(e, _state(l10n, e), acts ? actions : const [],
+          refused: !allowed, brightness: acts ? brightnessOf(e) : null);
     }
 
     List<ShelfRow> rowsOf(List<HaEntity> entities) => [for (final e in entities) row(e, _actions(l10n, e))];
@@ -196,17 +208,10 @@ abstract final class ShelfHomeTiles {
       case "light":
       case "switch":
       case "fan":
-        // A dimmable light that's on also steps a fifth dimmer or brighter
-        final brightness = e.domain == "light" && e.state == "on" ? e.attributes["brightness"] : null;
-        final pct = brightness is num ? (brightness / 255 * 100).round() : null;
         return [
           e.state == "on"
               ? ShelfAction(l10n.shelfTurnOff, e.domain, "turn_off", id)
               : ShelfAction(l10n.shelfTurnOn, e.domain, "turn_on", id),
-          if (pct != null) ...[
-            if (pct > 1) ShelfAction(l10n.shelfDimmer, "light", "turn_on", id, (pct - 20).clamp(1, 100)),
-            if (pct < 100) ShelfAction(l10n.shelfBrighter, "light", "turn_on", id, (pct + 20).clamp(1, 100)),
-          ],
         ];
       case "cover":
         return [
