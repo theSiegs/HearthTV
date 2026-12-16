@@ -221,4 +221,10 @@ certified by TMDB. Map tiles © [OpenStreetMap](https://www.openstreetmap.org/co
 ## License
 
 Hearth TV is free software under the [GNU General Public License v3.0](LICENSE), like the projects it builds on.
+
+Third-party code vendored in this repository keeps its own license:
+
+- `android/esphome-proxy/` (the Bluetooth proxy, copied from Glint): MIT, see
+  [android/esphome-proxy/LICENSE](android/esphome-proxy/LICENSE) and its [README](android/esphome-proxy/README.md).
+
 Hearth TV is developed with AI assistance.

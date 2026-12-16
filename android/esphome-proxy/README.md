@@ -20,6 +20,10 @@ sources unchanged, except:
   0xFD44 (Apple) and 0xFCB2 (Detecting Unwanted Location Trackers). Google's Find Hub trackers advertise under 0xFEAA
   (frame 0x40/0x41), already listed, as are Fast Pair (0xFE2C) and Microsoft (company id 6) in `MAKERS`.
 
+**License:** MIT, Copyright (c) 2026 theSiegs (`LICENSE` in this folder, copied unchanged from Glint `24b80fed3`
+(main), where `esphome-proxy/` was put under MIT on 2026-12-14). The MIT grant covers this folder only; it is
+compatible with the rest of Hearth TV being GPL-3.0. Keep `LICENSE` when taking a newer Glint version.
+
 To take a newer Glint version: copy both folders over these, keep the two changes above (or send the filter change
 to Glint first), and run `./gradlew :esphome-proxy-core:test :app:testDebugUnitTest`. The core's opt-in interop test
 runs a real aioesphomeapi client when `ESPHOME_PROXY_PYTHON` names a Python that has it.
