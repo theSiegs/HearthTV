@@ -9,6 +9,12 @@
 
 - **Messages for a kid on the TV.** With Hearth's integration (hearth.notify v2), a message for a kid shows in that kid's profile, in the Bell and as a pop-up, as an adult's does in theirs. Its buttons are answers only ("Coming", "5 more minutes"): pressing one needs no Parent PIN, runs nothing and tells Home Assistant which answer was chosen, and the message goes. A button that would run something never shows in a kids profile. A parent's message that asks to pause what's playing pauses it once, when the message shows in that kid's profile. An adult's notices can have answer buttons too, pressed the same way; their other buttons still ask for the Parent PIN or a parent's phone. The TV declares `notices.v2` for this; an older Home Assistant sends what it did before.
 
+## 2026.12.07
+
+### TV
+
+- **Bluetooth sharing stays connected.** A TV that shares its Bluetooth with Home Assistant dropped Home Assistant's connection every two and a half minutes while nearby devices kept advertising, because Home Assistant sends nothing of its own then. The TV now checks on a quiet Home Assistant (a ping after a minute, answered within a minute and a half) and keeps the connection while it answers. Only this fix since 2026.12.06.
+
 ## 2026.12.06
 
 ### TV
