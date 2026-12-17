@@ -17,8 +17,8 @@
 Assistant integration ([theSiegs/Hearth](https://github.com/theSiegs/Hearth)).
 
 > [!WARNING]
-> **Early development.** Hearth TV is built and tested on one Google TV device. Expect rough edges and breaking
-> changes between versions. Not ready for general use yet.
+> **Status: early development, in active use.** Hearth TV is built and tested on the onn 4K Pro (Google TV,
+> Android 14). Expect rough edges and breaking changes between versions. Not ready for general use yet.
 
 <p align="center">
   <img src="docs/images/home.png" width="49%" alt="Hearth TV's home screen: a gradient wallpaper with the Favorites dock along the bottom">
@@ -69,6 +69,12 @@ It's free software (GPL-3.0).
 - Remap any spare button (press and hold) to an app, a TV input, a profile switch or lock, search or sleep.
 - The Home button opens Hearth TV, every time.
 
+**Your other TVs**
+- **Household sync** (Settings → Family → Household sync): Hearth TVs on the same network keep each person's look,
+  home layout, Profile Pairing, streaming app PINs, Parent PIN and Continue Watching in step, with no cloud account.
+- A phone app on the home network can read what a TV is playing and control it through Hearth TV's
+  [TV remote API](docs/tv-remote-api.md).
+
 **Also:** a notifications panel, sleep when idle, TV inputs (on TVs that have them), daily backups on the TV,
 updates from GitHub releases. If you ever want
 Google TV's home back for a while, **Settings → TV & power → Use Google TV's home**.
@@ -88,7 +94,11 @@ your home network, and each part is set up separately in **Settings → Home Ass
 - **Remote buttons that run Home Assistant**: a scene, a script, a button or a toggle, on a press or a hold.
 - **Approve from your phone**: a switch into your PIN-locked profile asks your phone first (see below).
 - **Screen time shared across devices**: paired with Hearth's integration, Home Assistant sets each kid's budgets for
-  the TV, tablets and phones together, and its rules win over the TV's own.
+  the TV, tablets and phones together, and its rules win over the TV's own. A kids profile shows the kid's time left
+  in the top bar, with a heads-up at 10 and 5 minutes, and can ask for bonus time. The TV keeps the last rules it got
+  while Home Assistant is away, bedtime included.
+- **Messages for a kid** (in the next release): Hearth's messages can go to a kid's profile, with answer-only buttons
+  ("Coming", "5 more minutes").
 
 **What Home Assistant gains**
 - **The TV as a notification target**, through the standard *Notifications for Android TV / Fire TV* integration.
@@ -97,6 +107,8 @@ your home network, and each part is set up separately in **Settings → Home Ass
   bedtime or time's-up screen and when it unlocks, and each profile's usage today per app. Dim the lights when a
   film starts, pause it when the doorbell rings, or count a kid's screen time with their other devices.
 - **A say in kids' screen time**, through Hearth's own integration: budgets, bedtime, pauses and asks for more.
+- **A Bluetooth proxy** (off by default, per TV): Home Assistant's ESPHome integration can use the TV like an ESP32
+  Bluetooth proxy, for room presence and Bluetooth devices near the TV.
 
 ## Optional features that act on your behalf
 
@@ -155,8 +167,9 @@ Open Hearth TV and follow its setup. Run it again any time from **Settings → S
 Hearth TV is developed and tested on an onn 4K Pro (Google TV, Android 14). Other Google TV devices should work.
 Android TV devices without Google TV get the home screen, but not the profile and kids features.
 
-Hearth TV updates itself from **Settings → System → Updates**. While Hearth TV is in early development every release is
-a pre-release, so keep **Include pre-releases** on.
+Hearth TV updates itself from this repository's GitHub releases: **Settings → System → Updates**, with **Update
+automatically** to install them when the TV's screen is off and no kids profile is in use. **Include pre-releases**
+also offers test builds (`-rc` tags); leave it off for normal use.
 
 ## Companion app: HearthTube
 
@@ -183,7 +196,8 @@ Details, and every Android permission Hearth TV asks for and why: [docs/privacy.
 ## Documentation
 
 - [User guide](docs/user-guide.md): setup and every feature
-- [Home Assistant](docs/home-assistant.md): notifications, dashboard, the Hearth integration, phone approval
+- [Home Assistant](docs/home-assistant.md): notifications, dashboard, the Hearth integration, phone approval,
+  Bluetooth sharing
 - [Privacy](docs/privacy.md): what Hearth TV sends where, and its permissions
 - For contributors: [development](docs/development.md) and the [provider contract](docs/provider-contract.md)
   HearthTube reads

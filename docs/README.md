@@ -8,8 +8,6 @@
 **For contributors and apps that work with Hearth TV**
 - [Development](development.md): building, testing and releasing
 - [Home Assistant integration](https://github.com/theSiegs/Hearth/blob/master/docs/home-assistant-integration.md): the Hearth integration a TV pairs with (it replaced the webhook, helpers and tokens)
-- [Message hub](https://github.com/theSiegs/Hearth/blob/master/docs/message-hub.md): design and task list for keeping the household's SMS, RCS and other messages in
-  one store the household runs, checked by a local model, with alerts to adults through Hearth
 - [Hearth TV contract](https://github.com/theSiegs/Hearth/blob/master/docs/contracts/hearth-tv.md) (in Hearth, the server's
   repository): everything the TV and Hearth's Home Assistant integration say to each other, and what the TV does
   without Home Assistant. A change to it needs that page, Hearth's contract tests and this repository's

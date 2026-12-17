@@ -302,9 +302,9 @@ or after a week of waiting. An update an adult installs from this page doesn't w
 The first install asks Android for permission to install apps; after that, updates go through without asking.
 
 **Include pre-releases** also offers early test builds, of both Hearth TV and HearthTube. It starts on in a pre-release
-of Hearth TV and off in a release, and is set that way again when Hearth TV moves from one kind to the other. While Hearth TV
-is in early development every release is a pre-release, so leave it on to get updates. Turning it off never installs an
-older version.
+of Hearth TV and off in a release, and is set that way again when Hearth TV moves from one kind to the other. Version
+releases are full releases, so leave it off for normal use; it only adds test builds (`-rc` tags). Turning it off never
+installs an older version.
 
 ## Backup & restore
 
