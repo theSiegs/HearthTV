@@ -1,0 +1,1 @@
+Bluetooth sharing with Home Assistant stays connected instead of dropping every two and a half minutes.

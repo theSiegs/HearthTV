@@ -3,6 +3,12 @@
 > **Draft.** Hearth is in early development and this document is a draft: features, settings and
 > setup steps may change or be incomplete.
 
+## 2026.12.07
+
+### TV
+
+- **Bluetooth sharing stays connected.** A TV that shares its Bluetooth with Home Assistant dropped Home Assistant's connection every two and a half minutes while nearby devices kept advertising, because Home Assistant sends nothing of its own then. The TV now checks on a quiet Home Assistant (a ping after a minute, answered within a minute and a half) and keeps the connection while it answers. Only this fix since 2026.12.06.
+
 ## 2026.12.06
 
 ### TV
