@@ -83,4 +83,18 @@ public class HaApiTest {
         return new JSONObject().put("entity_id", id).put("state", "on")
                 .put("attributes", new JSONObject().put("friendly_name", name));
     }
+
+    @Test
+    public void statesAreReadOnlyForProperEntityIdsAndAFew() {
+        java.util.List<String> got = HaApi.statesToRead(java.util.Arrays.asList(
+                "input_boolean.washer_wet_load", "input_datetime.washer_wet_load_since",
+                "input_boolean.washer_wet_load", "../api/config", "light.kitchen/x", "Light.Kitchen", "nodot", 7, null,
+                ""));
+        org.junit.Assert.assertEquals(java.util.Arrays.asList("input_boolean.washer_wet_load",
+                "input_datetime.washer_wet_load_since"), got);
+        java.util.List<String> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) many.add("sensor.s" + i);
+        org.junit.Assert.assertEquals(HaApi.MAX_STATES, HaApi.statesToRead(many).size());
+        org.junit.Assert.assertTrue(HaApi.statesToRead(null).isEmpty());
+    }
 }

@@ -27,6 +27,7 @@ import 'package:flauncher/widgets/focus_keyboard_listener.dart';
 import 'package:flauncher/widgets/app_card_keys.dart';
 import 'package:flauncher/widgets/setup/setup_chip.dart';
 import 'package:flauncher/widgets/time_left.dart';
+import 'package:flauncher/widgets/wet_load_pill.dart';
 
 class FocusAwareAppBar extends StatefulWidget implements PreferredSizeWidget
 {
@@ -257,6 +258,8 @@ class FocusAwareAppBarState extends State<FocusAwareAppBar>
                         return null;
                       },
                     ),
+                  // A wet load waiting in the washer (Home Assistant), for everyone: quiet, no focus stop
+                  if (context.read<FLauncherChannel?>() case final channel?) WetLoadPill(channel: channel),
                   Consumer<WeatherService>(
                     builder: (context, weatherService, _) {
                       return Selector<SettingsService, bool>(

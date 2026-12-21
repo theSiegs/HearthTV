@@ -4807,6 +4807,17 @@
             }
         }
     },
+    "wetLoadWaiting": "Washer done",
+    "@wetLoadWaiting": {
+        "description": "Home's top bar: a wet load waits in the washer (Home Assistant), time unknown or under a minute"
+    },
+    "wetLoadWaitingFor": "Washer done · {length}",
+    "@wetLoadWaitingFor": {
+        "description": "Home's top bar: a wet load has waited in the washer for this long, e.g. 'Washer done · 40 min'",
+        "placeholders": {
+            "length": {"type": "String"}
+        }
+    },
     "timeLeftNone": "No time left today",
     "@timeLeftNone": {
         "description": "Home screen top bar and time detail: today's time is used up"
