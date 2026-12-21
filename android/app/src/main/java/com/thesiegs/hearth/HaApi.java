@@ -47,6 +47,46 @@ final class HaApi {
         }
     }
 
+    /** An entity id ("input_boolean.washer_wet_load"): only these go into a request's path. */
+    private static final java.util.regex.Pattern ENTITY_ID = java.util.regex.Pattern.compile("[a-z0-9_]+\\.[a-z0-9_]+");
+    /** At most this many entities in one {@link #statesJson} call. */
+    static final int MAX_STATES = 10;
+
+    /**
+     * Several entities' states, read with the panel's token: {"<entity_id>": {"state", "attributes"}} for each it could
+     * read, as a JSON string. An id that isn't one, or past {@link #MAX_STATES}, is skipped; an entity Home Assistant
+     * didn't answer for is left out (the caller treats it as unknown). Null when none could be read (no sign-in,
+     * Home Assistant unreachable), so a caller can tell "nothing known" from "known and off".
+     */
+    static String statesJson(Context context, java.util.List<?> ids) {
+        JSONObject out = new JSONObject();
+        for (String id : statesToRead(ids)) {
+            JSONObject state = state(context, id);
+            if (state == null) continue;
+            try {
+                JSONObject entry = new JSONObject().put("state", state.optString("state", ""));
+                JSONObject attributes = state.optJSONObject("attributes");
+                if (attributes != null) entry.put("attributes", attributes);
+                out.put(id, entry);
+            } catch (JSONException ignored) {
+                // Not for a string key and plain values
+            }
+        }
+        return out.length() == 0 ? null : out.toString();
+    }
+
+    /** The entity ids {@link #statesJson} asks for: proper ids only, at most {@link #MAX_STATES}, each once. */
+    static java.util.List<String> statesToRead(java.util.List<?> ids) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        if (ids == null) return new java.util.ArrayList<>(out);
+        for (Object id : ids) {
+            if (!(id instanceof String) || !ENTITY_ID.matcher((String) id).matches()) continue;
+            if (out.size() >= MAX_STATES) break;
+            out.add((String) id);
+        }
+        return new java.util.ArrayList<>(out);
+    }
+
     /** Home Assistant's services, by domain ([{domain, services: {name: …}}]), or null when they can't be read. */
     static JSONArray services(Context context) {
         byte[] raw = request(context, "GET", "/api/services", null);

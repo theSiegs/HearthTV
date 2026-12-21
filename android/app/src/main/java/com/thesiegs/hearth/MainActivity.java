@@ -625,6 +625,11 @@ public class MainActivity extends FlutterActivity {
                 result.success(null);
             }
             case "getHaEntities" -> answerFrom(HaApi.EXECUTOR, result, () -> HaApi.actionableEntities(this).toString());
+            // Some entities' states for the home's status pills (the wet-load pill), with the panel's token
+            case "getHaStates" -> {
+                java.util.List<?> ids = call.arguments instanceof java.util.List<?> list ? list : null;
+                answerFrom(HaApi.EXECUTOR, result, () -> HaApi.statesJson(this, ids));
+            }
             case "startHaSetup" -> result.success(HaSetupServer.start(this));
             // Home Assistant's setup question for HearthTube (ProfileProvider ha_share_now_playing); null: never asked
             case "getHaShareNowPlaying" -> result.success(ProfileProvider.shareNowPlaying(this));

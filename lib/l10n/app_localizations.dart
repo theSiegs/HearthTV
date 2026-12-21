@@ -6453,6 +6453,18 @@ abstract class AppLocalizations {
   /// **'{left} left today'**
   String timeLeftToday(String left);
 
+  /// Home's top bar: a wet load waits in the washer (Home Assistant), time unknown or under a minute
+  ///
+  /// In en, this message translates to:
+  /// **'Washer done'**
+  String get wetLoadWaiting;
+
+  /// Home's top bar: a wet load has waited in the washer for this long, e.g. 'Washer done · 40 min'
+  ///
+  /// In en, this message translates to:
+  /// **'Washer done · {length}'**
+  String wetLoadWaitingFor(String length);
+
   /// Home screen top bar and time detail: today's time is used up
   ///
   /// In en, this message translates to:

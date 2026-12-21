@@ -3,6 +3,12 @@
 > **Draft.** Hearth is in early development and this document is a draft: features, settings and
 > setup steps may change or be incomplete.
 
+## 2026.12.08
+
+### TV
+
+- **Washer done, on the home screen.** While a wet load waits in the washer, the home's top bar says so quietly ("Washer done · 40 min"), and it goes once the load is moved. It never shows over what's playing. Needs the Home Assistant panel's token and Home Assistant's `input_boolean.washer_wet_load` and `input_datetime.washer_wet_load_since`. Only this since 2026.12.07.
+
 ## 2026.12.07
 
 ### TV
