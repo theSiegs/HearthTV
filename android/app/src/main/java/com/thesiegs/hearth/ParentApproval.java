@@ -1,6 +1,7 @@
 package com.thesiegs.hearth;
 
 import android.content.Context;
+import android.os.SystemClock;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -14,9 +15,12 @@ import java.util.Set;
 
 /**
  * A parent allows what asks for the Parent PIN from their phone, instead of the PIN being typed with the remote. When
- * the Parent PIN dialog opens, Hearth sends the phones of the adults who have phone approval on (PhoneApproval's
- * switch and notify service, set from each adult's own profile) an actionable Home Assistant notification and listens
- * for the answer (HaEvents). Allow: the dialog completes as if the PIN had been entered. Deny, or no answer: the dialog
+ * the Parent PIN dialog opens, a TV paired with the Hearth integration has it ask the adults' phones and reads the answer
+ * over the pairing (parent_approval, {@link #askThroughIntegration}): that needs nothing of the panel's token, so it
+ * works when the token's user isn't an administrator. Otherwise (no pairing, or an integration from before it) Hearth
+ * sends the phones of the adults who have phone approval on (PhoneApproval's switch and notify service, set from each
+ * adult's own profile) an actionable Home Assistant notification and listens for the answer (HaEvents), which only an
+ * administrator's token may do. Allow: the dialog completes as if the PIN had been entered. Deny, or no answer: the dialog
  * stays and the PIN still works. Typing the PIN is never blocked while a request waits.
  *
  * <p>Each request ({@link Request}) has its own nonce, listener and answer, so two never take each other's Allow: the
@@ -38,6 +42,15 @@ final class ParentApproval {
 
     /** The Parent PIN dialog's request; null when none. */
     private static Request sCurrent;
+    /** Starts requests off the main thread (start blocks on the integration). */
+    static final java.util.concurrent.ExecutorService STARTER = java.util.concurrent.Executors.newSingleThreadExecutor();
+    /** Follows requests the integration took until they're answered or end. */
+    private static final java.util.concurrent.ExecutorService FOLLOWER =
+            java.util.concurrent.Executors.newCachedThreadPool(r -> {
+                Thread thread = new Thread(r, "HearthParentApproval");
+                thread.setDaemon(true);
+                return thread;
+            });
 
     private ParentApproval() {
     }
@@ -49,6 +62,8 @@ final class ParentApproval {
         private final List<String> services;
         private String state = PENDING;
         private HaEventSession.Waiter waiter;
+        /** The integration's id for it, when the integration asked (parent_approval); null when this TV did. */
+        private volatile String remoteId;
 
         private Request(Context context, String nonce, List<String> services) {
             this.context = context;
@@ -72,6 +87,13 @@ final class ParentApproval {
             if (listening != null) listening.close();
         }
 
+        /** It ended without an answer (expired, withdrawn, or no longer readable). */
+        private void end() {
+            synchronized (this) {
+                if (PENDING.equals(state)) state = EXPIRED;
+            }
+        }
+
         /** Ends it if it still waits, and takes its notification off the phones. */
         void cancel() {
             HaEventSession.Waiter listening;
@@ -81,7 +103,12 @@ final class ParentApproval {
                 listening = waiter;
             }
             if (listening != null) listening.close();
-            clearOnPhones(context, nonce, services);
+            String remote = remoteId;
+            if (remote != null) {
+                HaApi.EXECUTOR.execute(() -> HaIntegration.withdrawParentApproval(context, remote));
+            } else {
+                clearOnPhones(context, nonce, services);
+            }
         }
     }
 
@@ -98,10 +125,27 @@ final class ParentApproval {
         return new ArrayList<>(services);
     }
 
-    /** The Parent PIN dialog asks the parents' phones. Returns how many it asked (0: no Home Assistant, or no phone). */
+    /**
+     * The Parent PIN dialog asks the parents' phones. Returns how many it asked (0: no Home Assistant, or no phone).
+     * Blocking (the integration is asked first): not on the main thread.
+     */
     static int start(Context context) {
         cancel(context);
-        String profile = ProfileUsers.displayName(context, LauncherAccessibilityService.getActiveProfileKey(context));
+        String profileKey = LauncherAccessibilityService.getActiveProfileKey(context);
+        if (HaIntegration.isPaired(context)) {
+            HaIntegration.SwitchAnswer started =
+                    HaIntegration.startParentApproval(context, HaIntegration.PARENT_PIN, profileKey);
+            if (started.id != null) {
+                Request request = askThroughIntegration(context, started.id);
+                synchronized (ParentApproval.class) {
+                    sCurrent = request;
+                }
+                return Math.max(1, started.phones);
+            }
+            Log.i(TAG, "The Hearth integration didn't take the request: " + started.error);
+            if (!fallsBack(started.error)) return 0;
+        }
+        String profile = ProfileUsers.displayName(context, profileKey);
         String tv = ShareDiscovery.deviceName(context);
         Request request = ask(context, context.getString(R.string.parent_approval_title),
                 context.getString(R.string.parent_approval_message, profile, tv),
@@ -111,6 +155,57 @@ final class ParentApproval {
             sCurrent = request;
         }
         return request.services.size();
+    }
+
+    /**
+     * Whether a refusal from the integration leaves asking with the TV's own token: only when the integration is from
+     * before parent_approval or out of reach. Its own refusals (no_phone, too_often, ...) stand: the TV doesn't go
+     * around them.
+     */
+    static boolean fallsBack(String error) {
+        return "unsupported".equals(error) || "unreachable".equals(error);
+    }
+
+    /** The dialog's state for the integration's status: allowed, denied, still pending, or expired for any other. */
+    static String stateFor(String status) {
+        if (HaIntegration.SWITCH_ALLOWED.equals(status)) return ALLOWED;
+        if (HaIntegration.SWITCH_DENIED.equals(status)) return DENIED;
+        if (HaIntegration.SWITCH_PENDING.equals(status)) return PENDING;
+        return EXPIRED;
+    }
+
+    /** A request the integration took ({@code id}): read until it's answered, ends, or is cancelled here. */
+    private static Request askThroughIntegration(Context context, String id) {
+        Request request = new Request(context, null, new ArrayList<>());
+        request.remoteId = id;
+        Log.i(TAG, "The Hearth integration asked the parents' phones");
+        FOLLOWER.execute(() -> {
+            long until = SystemClock.elapsedRealtime() + PhoneApproval.ANSWER_MS + 15_000;
+            int failures = 0;
+            while (PENDING.equals(request.state()) && SystemClock.elapsedRealtime() < until) {
+                HaIntegration.SwitchAnswer read = HaIntegration.readParentApproval(context, id, 25);
+                if (read.status == null) {
+                    if ("gone".equals(read.error) || "not_paired".equals(read.error) || ++failures > 10) break;
+                    // Out of reach for a moment (Home Assistant restarting): try again shortly
+                    try {
+                        Thread.sleep(2_000);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                    continue;
+                }
+                failures = 0;
+                String state = stateFor(read.status);
+                if (ALLOWED.equals(state) || DENIED.equals(state)) {
+                    request.answer(state);
+                    return;
+                }
+                if (!PENDING.equals(state)) break;
+            }
+            request.end();
+        });
+        return request;
     }
 
     /**

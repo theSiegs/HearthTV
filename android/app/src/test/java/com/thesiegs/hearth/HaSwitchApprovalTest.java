@@ -43,4 +43,14 @@ public class HaSwitchApprovalTest {
         assertEquals("not_paired", HaIntegration.switchAnswer(401, new JSONObject().put("error", "not_paired")).error);
         assertEquals("failed", HaIntegration.switchAnswer(500, null).error);
     }
+
+    @Test
+    public void aNewRequestSaysHowManyPhonesWereAsked() throws Exception {
+        JSONObject body = new JSONObject().put("ok", true).put("phones", 2).put("expires", 120)
+                .put("request", new JSONObject().put("id", ID).put("status", "pending"));
+        assertEquals(2, HaIntegration.switchAnswer(200, body).phones);
+        body.remove("phones");
+        assertEquals(-1, HaIntegration.switchAnswer(200, body).phones);
+        assertEquals(-1, HaIntegration.switchAnswer(404, null).phones);
+    }
 }
