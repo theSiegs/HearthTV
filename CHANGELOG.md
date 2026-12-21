@@ -7,8 +7,13 @@
 
 ### TV
 
-- **Washer done, on the home screen.** While a wet load waits in the washer, the home's top bar says so quietly ("Washer done · 40 min"), and it goes once the load is moved. It never shows over what's playing. Needs the Home Assistant panel's token and Home Assistant's `input_boolean.washer_wet_load` and `input_datetime.washer_wet_load_since`.
 - **Messages for a kid on the TV.** With Hearth's integration (hearth.notify v2), a message for a kid shows in that kid's profile, in the Bell and as a pop-up, as an adult's does in theirs. Its buttons are answers only ("Coming", "5 more minutes"): pressing one needs no Parent PIN, runs nothing and tells Home Assistant which answer was chosen, and the message goes. A button that would run something never shows in a kids profile. A parent's message that asks to pause what's playing pauses it once, when the message shows in that kid's profile. An adult's notices can have answer buttons too, pressed the same way; their other buttons still ask for the Parent PIN or a parent's phone. The TV declares `notices.v2` for this; an older Home Assistant sends what it did before.
+
+## 2026.12.08
+
+### TV
+
+- **Washer done, on the home screen.** While a wet load waits in the washer, the home's top bar says so quietly ("Washer done · 40 min"), and it goes once the load is moved. It never shows over what's playing. Needs the Home Assistant panel's token and Home Assistant's `input_boolean.washer_wet_load` and `input_datetime.washer_wet_load_since`. Only this since 2026.12.07.
 
 ## 2026.12.07
 
