@@ -145,6 +145,14 @@ shows Home Assistant's own page (the remote can't reach all of its controls).
 The panel is on per Google TV profile, so kids profiles don't get it unless you turn it on there, and each profile can
 have its own dashboard (**Dashboard for this profile**).
 
+**Washer done.** With the panel's token set, the home's top bar shows "Washer done · 40 min" while a wet load waits
+in the washer: `input_boolean.washer_wet_load` on, counted from `input_datetime.washer_wet_load_since` (not the
+boolean's last change, which a Home Assistant restart resets). It goes once the boolean turns off. It's quiet: no
+focus stop, no sound, no pop-up, and it shows only on Hearth TV's home, never over what's playing. The TV asks for the
+two entities once a minute while the home is on screen, never while an app is in front. Without the token, or with
+Home Assistant away for five minutes, it isn't shown, and it comes back by itself. The token's user must be able to
+read both entities.
+
 ## Approve switches from a phone
 
 With the dashboard panel's address and token set, an adult can have their phone approve a switch into their

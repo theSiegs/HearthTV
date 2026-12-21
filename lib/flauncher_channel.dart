@@ -856,6 +856,11 @@ class FLauncherChannel {
   /// JSON list of {entity_id, name, domain} a remote button can run; empty without a Home Assistant sign-in.
   Future<String> getHaEntities() async => await _methodChannel.invokeMethod<String>("getHaEntities") ?? "[]";
 
+  /// Some entities' states, read with the Home Assistant panel's token: {entity_id: {state, attributes}} as JSON, for
+  /// those it could read; null when none could be read (no sign-in, Home Assistant unreachable).
+  Future<String?> getHaStates(List<String> entityIds) async =>
+      await _methodChannel.invokeMethod<String>("getHaStates", entityIds);
+
   /// Starts the phone setup page and returns its one-time link (for the QR code), or null without a network.
   Future<String?> startHaSetup() async => await _methodChannel.invokeMethod<String>("startHaSetup");
 

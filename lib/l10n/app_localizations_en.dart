@@ -3878,6 +3878,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get wetLoadWaiting => 'Washer done';
+
+  @override
+  String wetLoadWaitingFor(String length) {
+    return 'Washer done · $length';
+  }
+
+  @override
   String get timeLeftNone => 'No time left today';
 
   @override
