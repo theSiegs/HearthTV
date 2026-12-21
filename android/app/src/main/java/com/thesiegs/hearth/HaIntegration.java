@@ -591,11 +591,18 @@ final class HaIntegration {
         final String id;
         final String status;
         final String error;
+        /** How many phones were asked, when the integration says (a new request's answer); -1 otherwise. */
+        final int phones;
 
         SwitchAnswer(String id, String status, String error) {
+            this(id, status, error, -1);
+        }
+
+        SwitchAnswer(String id, String status, String error, int phones) {
             this.id = id;
             this.status = status;
             this.error = error;
+            this.phones = phones;
         }
     }
 
@@ -620,20 +627,62 @@ final class HaIntegration {
 
     /** The request's status, once it isn't pending or after {@code timeoutS} seconds (blocking). */
     static SwitchAnswer readSwitchApproval(Context context, String id, int timeoutS) {
-        String base = HaConfig.baseUrl(context);
-        String secret = secret(context);
-        if (base == null || secret == null || id == null) return new SwitchAnswer(null, null, "not_paired");
-        Answer answer = request(base + "/api/hearth/device/" + deviceId(context) + "/switch_approval/" + id
-                + "?timeout=" + timeoutS, "GET", null, null, secret, 3_000, (timeoutS + 10) * 1_000);
-        return switchAnswer(answer.code, answer.body);
+        return readApproval(context, "switch_approval", id, timeoutS);
     }
 
     /** Withdraws the request: the integration takes it off the phones (blocking). */
     static void withdrawSwitchApproval(Context context, String id) {
+        withdrawApproval(context, "switch_approval", id);
+    }
+
+    /** Parent approval's purposes (the integration words each itself; the TV sends no text). */
+    static final String PARENT_PIN = "pin";
+    static final String PARENT_JOIN = "join";
+
+    /**
+     * Has the integration ask the adults' phones to allow what asks for the Parent PIN (blocking): POST
+     * .../parent_approval {purpose, profile_id?}, its answers as {@link #startSwitchApproval}'s, with how many phones it
+     * asked. An integration from before it answers "unsupported".
+     */
+    static SwitchAnswer startParentApproval(Context context, String purpose, String profileKey) {
+        String base = HaConfig.baseUrl(context);
+        String secret = secret(context);
+        if (base == null || secret == null) return new SwitchAnswer(null, null, "not_paired");
+        try {
+            JSONObject body = new JSONObject().put("purpose", purpose);
+            if (profileKey != null) body.put("profile_id", profileKey);
+            Answer answer = request(base + "/api/hearth/device/" + deviceId(context) + "/parent_approval", "POST",
+                    body, null, secret, 3_000, 15_000);
+            return switchAnswer(answer.code, answer.body);
+        } catch (JSONException e) {
+            return new SwitchAnswer(null, null, "failed");
+        }
+    }
+
+    /** A parent approval's status, once it isn't pending or after {@code timeoutS} seconds (blocking). */
+    static SwitchAnswer readParentApproval(Context context, String id, int timeoutS) {
+        return readApproval(context, "parent_approval", id, timeoutS);
+    }
+
+    /** Withdraws a parent approval: the integration takes it off the phones (blocking). */
+    static void withdrawParentApproval(Context context, String id) {
+        withdrawApproval(context, "parent_approval", id);
+    }
+
+    private static SwitchAnswer readApproval(Context context, String route, String id, int timeoutS) {
+        String base = HaConfig.baseUrl(context);
+        String secret = secret(context);
+        if (base == null || secret == null || id == null) return new SwitchAnswer(null, null, "not_paired");
+        Answer answer = request(base + "/api/hearth/device/" + deviceId(context) + "/" + route + "/" + id
+                + "?timeout=" + timeoutS, "GET", null, null, secret, 3_000, (timeoutS + 10) * 1_000);
+        return switchAnswer(answer.code, answer.body);
+    }
+
+    private static void withdrawApproval(Context context, String route, String id) {
         String base = HaConfig.baseUrl(context);
         String secret = secret(context);
         if (base == null || secret == null || id == null) return;
-        request(base + "/api/hearth/device/" + deviceId(context) + "/switch_approval/" + id, "DELETE", null, null,
+        request(base + "/api/hearth/device/" + deviceId(context) + "/" + route + "/" + id, "DELETE", null, null,
                 secret, 3_000, 5_000);
     }
 
@@ -642,7 +691,9 @@ final class HaIntegration {
         if (code == 200 && request != null) {
             String id = request.optString("id", "");
             String status = request.optString("status", "");
-            if (id.matches("[0-9a-f]{32}") && !status.isEmpty()) return new SwitchAnswer(id, status, null);
+            if (id.matches("[0-9a-f]{32}") && !status.isEmpty()) {
+                return new SwitchAnswer(id, status, null, body.optInt("phones", -1));
+            }
             return new SwitchAnswer(null, null, "failed");
         }
         String error = body != null ? body.optString("error", "") : "";

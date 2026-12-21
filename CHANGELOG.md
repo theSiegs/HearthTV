@@ -3,6 +3,12 @@
 > **Draft.** Hearth is in early development and this document is a draft: features, settings and
 > setup steps may change or be incomplete.
 
+## 2026.12.09
+
+### TV
+
+- **The Parent PIN, from a phone, through the Hearth integration.** A TV paired with Hearth has the integration ask the parents' phones and hears the answer over the pairing, so it works when the TV's Home Assistant token belongs to a user who isn't an administrator. An older integration, or one out of reach, leaves it as before. Only this since 2026.12.08.
+
 ## 2026.12.08
 
 ### TV

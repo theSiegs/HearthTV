@@ -207,6 +207,16 @@ first answer decides. The notification names the profile and the TV. Allow close
 prompt and leaves the PIN pad. The PIN pad always works, and closing the prompt withdraws the request from the phones.
 Changing the Parent PIN itself, and the pads for new PINs, never use the phone. Needs no Google TV PIN saved.
 
+**Through the Hearth integration.** A TV paired with an integration that offers it (`parent_approval`) has the
+integration ask instead: the integration words the notification, asks the adults on its page whose phones take requests,
+counts an answer only from an adult, and tells the TV over the pairing. The TV sends no text and needs nothing of its
+token for this. With an integration from before it, or one out of reach, the TV asks with its own token as above; the
+integration's own refusals (no phone, too often) stand.
+
+**A token that isn't an administrator's.** Home Assistant lets only an administrator's token listen for phone answers
+(`mobile_app_notification_action`), so a TV whose panel token belongs to a non-admin user hears phone and Parent PIN
+answers only through the Hearth integration. Pair the TV with it before you change the token.
+
 ## Hearth integration
 
 Hearth TV pairs with Hearth's own integration for Home Assistant (`custom_components/hearth` in the [Hearth](https://github.com/theSiegs/Hearth) repository; see
