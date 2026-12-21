@@ -1,0 +1,1 @@
+A parent can allow the Parent PIN prompt from their phone through Hearth's Home Assistant integration, so it also works when the TV's Home Assistant user isn't an administrator.
